@@ -66,6 +66,16 @@ acme_android: [writer: {Spectra.Generator.Writers.Android, package: "org.acme"},
 
 Each writes one file per input, named after the input in CamelCase (`type:` sets it). Targets may share a folder, but not a file. A writer's header line is a comment in its file's language (`#`, or `//` for Swift and Kotlin).
 
+## Add a target
+
+A target needs its folder and its entry in `generator/config/config.exs`, nothing else:
+
+- `generator/targets/<target>/lib/`: its inputs (a module that uses `Spectra.Generator.Inputs`) and, if it has one, its writer. The generator's dev and test builds compile every `targets/*/lib`.
+- `generator/targets/<target>/test/`: its tests, with the values its inputs must build, and a `test_helper.exs` holding `ExUnit.start()`. `mix test` runs every `targets/*/test`, and stops for every target when one of them lacks its `test_helper.exs`.
+- Its entry in `config.exs`: writer, inputs and `out: "targets/<target>/out"`. Every `targets/*/out/` is gitignored.
+
+CI's "Targets: tests and generated output" job runs every target's tests and `mix spectra.gen`, so it covers a new target too.
+
 ## Repository layout
 
 | Path | What |

@@ -24,11 +24,18 @@ defmodule Spectra.Generator.MixProject do
   # those inputs build from (../contract/lib), for `mix spectra.gen`. As a dependency (the
   # contract project's, compiled in :prod) it is lib/ alone. So contract/lib must stay free
   # of dependencies: this build doesn't have the contract project's deps.
-  @targets ["targets/prism/lib", "targets/estudio/lib"]
+  # A target is found by its folder: each targets/<target>/lib and targets/<target>/test,
+  # sorted so the order is the same everywhere.
+  @targets Path.wildcard(Path.join(__DIR__, "targets/*/lib"))
+           |> Enum.map(&Path.relative_to(&1, __DIR__))
+           |> Enum.sort()
+  @target_tests Path.wildcard(Path.join(__DIR__, "targets/*/test"))
+                |> Enum.map(&Path.relative_to(&1, __DIR__))
+                |> Enum.sort()
   @contract Path.expand("../contract/lib", __DIR__)
   defp elixirc_paths(:test), do: ["lib", "test/support", @contract | @targets]
   defp elixirc_paths(:dev), do: ["lib", @contract | @targets]
   defp elixirc_paths(_), do: ["lib"]
 
-  defp test_paths(_), do: ["test", "targets/prism/test", "targets/estudio/test"]
+  defp test_paths(_), do: ["test" | @target_tests]
 end
