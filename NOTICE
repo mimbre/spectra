@@ -2,8 +2,9 @@ Spectra
 
 This product includes software ported from material-color-utilities
 (https://github.com/material-foundation/material-color-utilities), version 0.4.0,
-Copyright 2021 Google LLC, licensed under the Apache License, Version 2.0
-(http://www.apache.org/licenses/LICENSE-2.0).
+Copyright 2021 Google LLC, licensed under the Apache License, Version 2.0. A copy of
+that licence is in LICENSES/Apache-2.0.txt. It applies to the ported files below
+only; Spectra itself has no licence yet.
 
 The ported files, each of which carries the Apache License notice and says what
 changed:

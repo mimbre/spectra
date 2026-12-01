@@ -8,6 +8,10 @@ defmodule Spectra.Generator.System do
   A pure function from plain data to plain data, so a brand made at runtime
   (`Spectra.Generator.Brand.new/2`) builds the same way as a brand module.
 
+  A color a rule generates in a hue takes the brand's own color where one of
+  the brand's colors in that hue has the same name (hue and rounded tone): the
+  brand's color is kept, and one name never stands for two colors.
+
   ## The system as data
 
       %{brand: name, contract: module, files: [path], modes: [:light, :dark],
@@ -42,6 +46,7 @@ defmodule Spectra.Generator.System do
       brand: brand,
       level: level,
       inputs: inputs,
+      given: given(contract, brand, inputs),
       lo: Float.ceil(inputs.darkest.tone),
       hi: Float.floor(inputs.lightest.tone)
     }
@@ -51,7 +56,7 @@ defmodule Spectra.Generator.System do
     roles = flat(roles)
     values = %{light: light, dark: dark}
 
-    {palette, names, collisions} = palette(ctx, roles, values)
+    {palette, names, collisions} = name_palette(ctx, roles, values)
 
     system = %{
       brand: brand.name,
@@ -84,55 +89,100 @@ defmodule Spectra.Generator.System do
 
   # ------------------------------------------------------------ inputs
 
+  # Every input, each after the ones it reads: a derived accent reads its source and the
+  # lightest color, a harmonized status its accent, a tinted neutral its accent, and the
+  # darkest and lightest the neutral.
   defp inputs(contract, brand, level) do
+    by_name = Map.new(contract.inputs, &{&1.name, &1})
     given = Map.new(brand.colors, &{&1.input, &1})
+    env = %{by_name: by_name, given: given, brand: brand, level: level}
+    Enum.reduce(contract.inputs, %{}, &resolve(&1.name, &2, env, []))
+  end
 
-    Enum.reduce(contract.inputs, %{}, fn input, acc ->
-      value =
-        case input.kind do
-          kind when kind in [:accent, :status] ->
-            case given[input.name] do
-              %{hex: hex, as: as} -> color(input, hex, as, true)
-              nil -> color(input, default(input, acc, level), input.name, false)
-            end
+  defp resolve(name, acc, env, path) do
+    cond do
+      Map.has_key?(acc, name) ->
+        acc
 
-          :neutral ->
-            {value, as} =
-              if brand.neutral,
-                do: {brand.neutral.value, brand.neutral.as},
-                else: {input.default, :neutral}
+      name in path ->
+        raise ArgumentError,
+              "the inputs read each other in a circle: #{Enum.map_join(Enum.reverse([name | path]), " → ", &inspect/1)}"
 
-            {hue, chroma} =
-              case value do
-                :grey -> {0.0, 0.0}
-                {:tinted, from, chroma: c} -> {acc[from].hue, c}
-              end
+      true ->
+        input = Map.fetch!(env.by_name, name)
+        acc = Enum.reduce(reads(input, env), acc, &resolve(&1, &2, env, [name | path]))
+        Map.put(acc, name, input(input, acc, env))
+    end
+  end
 
-            %{
-              name: :neutral,
-              kind: :neutral,
-              hue: hue,
-              chroma: chroma,
-              as: as,
-              hex: nil,
-              given: brand.neutral != nil
-            }
+  defp reads(%{kind: kind} = input, env) when kind in [:accent, :status] do
+    case {env.given[input.name], input.default} do
+      {nil, {:derive, from, opts}} ->
+        [from, :lightest] ++ if(opts[:apart], do: others(input, env), else: [])
 
-          anchor ->
-            neutral = acc.neutral
+      {nil, {:hct, _, _, _}} ->
+        List.wrap(input.harmonize)
 
-            {hex, given} =
-              case {Map.fetch!(brand, anchor), input.default} do
-                {nil, {:neutral_tone, t}} -> {Hct.tone(neutral.hue, neutral.chroma, t), false}
-                {nil, hex} -> {hex, false}
-                {hex, _} -> {hex, true}
-              end
+      _ ->
+        []
+    end
+  end
 
-            color(input, hex, neutral.as, given)
-        end
+  defp reads(%{kind: :neutral} = input, env) do
+    case if(env.brand.neutral, do: env.brand.neutral.value, else: input.default) do
+      {:tinted, from, _} -> [from]
+      _ -> []
+    end
+  end
 
-      Map.put(acc, input.name, value)
-    end)
+  defp reads(_anchor, _env), do: [:neutral]
+
+  # The accent and status colors a derived one keeps apart from: every one but the derived.
+  defp others(input, env) do
+    for {name, %{kind: kind} = other} <- env.by_name,
+        kind in [:accent, :status],
+        name != input.name,
+        env.given[name] != nil or not match?({:derive, _, _}, other.default),
+        do: name
+  end
+
+  defp input(%{kind: kind} = input, acc, env) when kind in [:accent, :status] do
+    case env.given[input.name] do
+      %{hex: hex, as: as} -> color(input, hex, as, true)
+      nil -> color(input, default(input, acc, env.level), input.name, false)
+    end
+  end
+
+  defp input(%{kind: :neutral} = input, acc, env) do
+    {value, as} =
+      if env.brand.neutral,
+        do: {env.brand.neutral.value, env.brand.neutral.as},
+        else: {input.default, :neutral}
+
+    {hue, chroma} =
+      case value do
+        :grey -> {0.0, 0.0}
+        {:tinted, from, chroma: c} -> {acc[from].hue, c}
+      end
+
+    %{
+      name: :neutral,
+      kind: :neutral,
+      hue: hue,
+      chroma: chroma,
+      as: as,
+      hex: nil,
+      given: env.brand.neutral != nil
+    }
+  end
+
+  defp input(%{kind: anchor, default: {:neutral_tone, t}} = input, acc, env) do
+    neutral = acc.neutral
+
+    case Map.fetch!(env.brand, anchor) do
+      nil -> color(input, Hct.tone(neutral.hue, neutral.chroma, t), neutral.as, false)
+      hex -> color(input, hex, neutral.as, true)
+    end
   end
 
   defp color(input, hex, as, given) do
@@ -155,19 +205,56 @@ defmodule Spectra.Generator.System do
     if toward, do: Hct.harmonize(hex, acc[toward].hex), else: hex
   end
 
-  # The input's hue turned, at the lightest tone where white text on it reads.
+  # The input's hue turned, at `tone:`, or else at the lightest tone where the lightest
+  # color as text on it reads.
   defp default(%{default: {:derive, from, opts}}, acc, level) do
     source = acc[from]
     hue = Color.sanitize_degrees(source.hue + Keyword.get(opts, :turn, 0) * 1.0)
     chroma = Keyword.get(opts, :chroma, source.chroma)
 
-    Enum.find_value(100..0//-1, fn t ->
-      hex = Hct.tone(hue, chroma, t)
-      if Contrast.ratio("#FFFFFF", hex) >= level.text, do: hex
+    case opts[:tone] do
+      nil ->
+        Enum.find_value(100..0//-1, fn t ->
+          hex = Hct.tone(hue, chroma, t)
+          if Contrast.ratio(acc.lightest.hex, hex) >= level.text, do: hex
+        end)
+
+      t ->
+        case opts[:apart] do
+          nil -> Hct.tone(hue, chroma, t)
+          d -> apart_from(hue, chroma, t, d, acc)
+        end
+    end
+  end
+
+  # The first of tone `t`, 5 darker, … down to 20, that is ΔE `d` from every accent and
+  # status color made so far; the farthest one when none is.
+  defp apart_from(hue, chroma, t, d, acc) do
+    others = for {_, %{kind: kind, hex: hex}} <- acc, kind in [:accent, :status], do: hex
+    nearest = fn hex -> Enum.min(Enum.map(others, &Hct.distance(hex, &1)), fn -> 100.0 end) end
+    tones = Enum.map(t..min(t, 20)//-5, &Hct.tone(hue, chroma, &1))
+    Enum.find(tones, &(nearest.(&1) >= d)) || Enum.max_by(tones, nearest)
+  end
+
+  # The brand's own colors by hue and rounded tone: its inputs, and the light values it
+  # keeps, each in the hue of the role it is for.
+  defp given(contract, brand, inputs) do
+    from_inputs =
+      for {_, %{given: true, hex: hex} = i} <- inputs, is_binary(hex), do: {i.as, hex}
+
+    from_light =
+      for {role, "#" <> _ = hex} <- brand.light,
+          do: {palette_of(%{inputs: inputs}, role_palette(contract, role)).as, hex}
+
+    Enum.reduce(from_inputs ++ from_light, %{}, fn {as, hex}, acc ->
+      Map.put_new(acc, {as, round(Hct.tone(hex))}, hex)
     end)
   end
 
-  defp default(%{default: hex}, _acc, _level), do: hex
+  # The palette a role's `tone/1` reads: its accent's for an accent and its container,
+  # the neutral's for the others (as `expand/2` gives them).
+  defp role_palette(contract, role),
+    do: Enum.find(contract.accents, :neutral, &(role in [&1, Contract.container(&1)]))
 
   # ------------------------------------------------------------ roles
 
@@ -211,11 +298,7 @@ defmodule Spectra.Generator.System do
     {roles, values} =
       Enum.reduce(roles, {[], %{}}, fn
         %{kind: :accent_set, roles: accents} = set, {done, values} ->
-          values =
-            Enum.reduce(accents, values, fn r, acc ->
-              Map.put(acc, r.name, rule(ctx, mode, rule_of(r, mode), r, acc, light))
-            end)
-
+          values = Enum.reduce(accents, values, &put_value(ctx, mode, &1, &2, light))
           values = if mode == :dark, do: apart(ctx, accents, values), else: values
           {[set | done], values}
 
@@ -236,74 +319,63 @@ defmodule Spectra.Generator.System do
               }
             end
 
-          values =
-            Enum.reduce(on, values, fn r, acc ->
-              Map.put(acc, r.name, rule(ctx, mode, rule_of(r, mode), r, acc, light))
-            end)
-
-          {Enum.reverse(on) ++ done, values}
+          {Enum.reverse(on) ++ done,
+           Enum.reduce(on, values, &put_value(ctx, mode, &1, &2, light))}
 
         role, {done, values} ->
-          {[role | done],
-           Map.put(values, role.name, rule(ctx, mode, rule_of(role, mode), role, values, light))}
+          {[role | done], put_value(ctx, mode, role, values, light)}
       end)
 
     {Enum.reverse(roles), values}
+  end
+
+  defp put_value(ctx, mode, role, values, light) do
+    rule = if mode == :light, do: role.light, else: role.dark
+    Map.put(values, role.name, rule(ctx, rule, role, values, light))
   end
 
   # The roles in order, the accents' set opened.
   defp flat(roles),
     do: Enum.flat_map(roles, &if(&1.kind == :accent_set, do: &1.roles, else: [&1]))
 
-  defp rule_of(role, :light), do: role.light
-  defp rule_of(role, :dark), do: role.dark
-
-  defp rule(ctx, _mode, anchor, _role, _values, _light) when anchor in [:lightest, :darkest],
+  # A role's value by its rule: `values` are the mode's values so far, `light` the light
+  # values (for a dark rule that reads them).
+  defp rule(ctx, anchor, _role, _values, _light) when anchor in [:lightest, :darkest],
     do: %{hex: ctx.inputs[anchor].hex, hue: ctx.inputs.neutral.as}
 
-  defp rule(ctx, _mode, :input, role, _values, _light) do
+  defp rule(ctx, :input, role, _values, _light) do
     input = ctx.inputs[role.palette]
     %{hex: input.hex, hue: input.as}
   end
 
-  defp rule(ctx, _mode, "#" <> _ = hex, role, _values, _light),
-    do: %{hex: hex, hue: palette(ctx, role.palette).as}
+  defp rule(ctx, "#" <> _ = hex, role, _values, _light),
+    do: %{hex: hex, hue: palette_of(ctx, role.palette).as}
 
-  defp rule(ctx, _mode, {:tone, t, opts}, role, values, light) do
+  defp rule(ctx, {:tone, t, opts}, role, values, light) do
     cond do
       # An accent at `keep_from` or above keeps its light value in dark.
-      opts[:keep_from] && ctx.inputs[role.palette].tone >= opts[:keep_from] ->
+      kept?(ctx, role, opts) ->
         light[role.name]
 
       opts[:until] ->
-        fg = values[role.accent].hex
-        need = Map.fetch!(ctx.level, opts[:until])
-
-        t
-        |> Stream.iterate(&(&1 + opts[:step]))
-        |> Stream.take_while(&(&1 >= ctx.lo and &1 <= ctx.hi))
-        |> Stream.map(&tone(ctx, role.palette, &1))
-        |> Enum.reduce_while(nil, fn v, _ ->
-          if Contrast.ratio(fg, v.hex) >= need, do: {:halt, v}, else: {:cont, v}
-        end)
-        |> Kernel.||(tone(ctx, role.palette, t))
+        container_until(ctx, role, t, opts, values)
 
       true ->
         tone(ctx, role.palette, t)
     end
   end
 
-  defp rule(ctx, _mode, {:neutral_tone, t}, _role, _values, _light), do: tone(ctx, :neutral, t)
+  defp rule(ctx, {:neutral_tone, t}, _role, _values, _light), do: tone(ctx, :neutral, t)
 
-  defp rule(ctx, _mode, {:from, anchor, n}, _role, _values, _light) do
+  defp rule(ctx, {:from, anchor, n}, _role, _values, _light) do
     t = round(ctx.inputs[anchor].tone) + n
     tone(ctx, :neutral, t |> max(0) |> min(100))
   end
 
-  defp rule(ctx, _mode, {:reach, level, opts}, _role, values, _light),
+  defp rule(ctx, {:reach, level, opts}, _role, values, _light),
     do: reach(ctx, level, Enum.map(List.wrap(opts[:on]), &values[&1].hex))
 
-  defp rule(ctx, _mode, {:light_or_reach, level, opts}, role, values, light) do
+  defp rule(ctx, {:light_or_reach, level, opts}, role, values, light) do
     backgrounds = Enum.map(List.wrap(opts[:on]), &values[&1].hex)
     need = Map.fetch!(ctx.level, level)
     own = light[role.name]
@@ -311,6 +383,22 @@ defmodule Spectra.Generator.System do
     if Enum.all?(backgrounds, &(Contrast.ratio(own.hex, &1) >= need)),
       do: own,
       else: reach(ctx, level, backgrounds)
+  end
+
+  # Tone `t` of the container's palette, moved `step` at a time, within the darkest and
+  # lightest, until its accent reads on it; the last tone tried when none does.
+  defp container_until(ctx, role, t, opts, values) do
+    fg = values[role.accent].hex
+    need = Map.fetch!(ctx.level, opts[:until])
+
+    t
+    |> Stream.iterate(&(&1 + opts[:step]))
+    |> Stream.take_while(&(&1 >= ctx.lo and &1 <= ctx.hi))
+    |> Stream.map(&tone(ctx, role.palette, &1))
+    |> Enum.reduce_while(nil, fn v, _ ->
+      if Contrast.ratio(fg, v.hex) >= need, do: {:halt, v}, else: {:cont, v}
+    end)
+    |> Kernel.||(tone(ctx, role.palette, t))
   end
 
   # The neutral tone nearest the first background that reaches `level` on every one,
@@ -321,7 +409,9 @@ defmodule Spectra.Generator.System do
     start = round(Hct.tone(first))
 
     {stop, anchor} =
-      if Hct.tone(first) >= 50, do: {trunc(ctx.lo), :darkest}, else: {trunc(ctx.hi), :lightest}
+      if Hct.tone(first) >= 50,
+        do: {trunc(ctx.lo), :darkest},
+        else: {trunc(ctx.hi), :lightest}
 
     Enum.find_value(start..stop//if(stop < start, do: -1, else: 1), fn t ->
       v = tone(ctx, :neutral, t)
@@ -351,22 +441,28 @@ defmodule Spectra.Generator.System do
   end
 
   defp kept?(ctx, role, opts),
-    do: opts[:keep_from] && ctx.inputs[role.palette].tone >= opts[:keep_from]
+    do: opts[:keep_from] != nil and ctx.inputs[role.palette].tone >= opts[:keep_from]
 
+  # Tone `t` of a palette, or the brand's own color of that name.
   defp tone(ctx, palette, t) do
-    p = palette(ctx, palette)
-    %{hex: Hct.tone(p.hue, p.chroma, t), hue: p.as}
+    p = palette_of(ctx, palette)
+
+    case Map.fetch(ctx.given, {p.as, round(t)}) do
+      {:ok, hex} -> %{hex: hex, hue: p.as}
+      :error -> %{hex: Hct.tone(p.hue, p.chroma, t), hue: p.as}
+    end
   end
 
-  defp palette(ctx, name), do: Map.fetch!(ctx.inputs, name)
+  defp palette_of(ctx, name), do: Map.fetch!(ctx.inputs, name)
 
   # ------------------------------------------------------------ palette
 
   defp key(%{hex: hex, hue: hue}), do: {hex, hue}
 
   # Every color the roles use, and the darkest and lightest, each named by its hue and
-  # tone. Returns the palette, `{hex, hue} => name`, and the names given to two colors.
-  defp palette(ctx, roles, values) do
+  # tone. Returns the palette, `{hex, hue} => name`, and the names given to two colors
+  # (two of the brand's own colors, as generated ones take the brand's).
+  defp name_palette(ctx, roles, values) do
     used =
       [ctx.inputs.darkest, ctx.inputs.lightest]
       |> Enum.map(&{&1.hex, ctx.inputs.neutral.as})

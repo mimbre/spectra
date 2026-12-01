@@ -179,6 +179,10 @@ defmodule Spectra.Generator.Brand do
         not Enum.any?(brand.colors, &(&1.input == input)),
         do: fail.(1, "the brand gives no #{input}; the contract requires it")
 
+    for {role, _} <- brand.light, accent <- brand.white_on, role == Contract.on(accent) do
+      fail.(1, "light: #{role} is kept, but white_on #{inspect(accent)} means it has no #{role}")
+    end
+
     hues =
       Enum.map(brand.colors, & &1.as) ++
         if(brand.neutral, do: [brand.neutral.as], else: [:neutral])

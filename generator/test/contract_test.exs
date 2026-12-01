@@ -200,4 +200,30 @@ defmodule Spectra.Generator.ContractTest do
       12
     )
   end
+
+  test "input defaults are rules too: a contract holds no colors" do
+    base =
+      String.replace(@base, "darkest default: neutral_tone(10)", ~s(darkest default: "#1E1E1E"))
+
+    error = assert_raise CompileError, fn -> compile("", base) end
+
+    assert Exception.message(error) =~
+             "darkest :darkest: default: is neutral_tone(t); a contract holds no colors"
+  end
+
+  test ":on needs on_accents before it" do
+    assert_compile_error(
+      "  accents [:primary], light: input(), dark: tone(75)\n  component :b, each_accent: true do\n    text :on, on: :accent\n  end",
+      ":on stands for an accent's on-color; declare on_accents before it",
+      14
+    )
+  end
+
+  test "on_accents names the on-color the other accents take" do
+    assert_compile_error(
+      "  accents [:primary], light: input(), dark: tone(75)\n  on_accents below: 3.0, light: :darkest, dark: :darkest",
+      "otherwise: names the on-color declared before it",
+      13
+    )
+  end
 end

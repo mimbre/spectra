@@ -12,10 +12,10 @@ defmodule Spectra.Generator.Rules do
   | `tone(t, keep_from: k, apart: {d, lo, hi})` | accents' dark value | tone `t`; an accent whose input is at tone `k` or above keeps its value; two that land within ΔE `d` move apart, the earlier to `lo`, the later to `hi` |
   | `tone(t, until: level, step: s)` | containers | tone `t`, moved `s` at a time until the accent on it reaches `level` (`:text`, `:muted`, `:mark`) |
   | `neutral_tone(t)` | any role, `darkest`, `lightest` | the neutral palette at tone `t` |
-  | `from(:darkest, n)`, `from(:lightest, n)` | any role | the neutral palette `n` tones from that color's tone |
+  | `from(:darkest, n)`, `from(:lightest, n)` | any role | the neutral palette `n` tones from that color's tone, rounded |
   | `reach(level, on: roles)` | any role | the neutral tone nearest the backgrounds that reaches `level` on each |
   | `light_or_reach(level, on: roles)` | a dark value | the role's light value where it reaches `level` on each background, else `reach` |
-  | `derive(input, turn: deg, chroma: c)` | an accent input's default | `input`'s hue turned `deg`, at chroma `c`, at the lightest tone where white text on it reaches 4.5:1 |
+  | `derive(input, turn: deg, chroma: c, tone: t, apart: d)` | an accent input's default | `input`'s hue turned `deg`, at chroma `c`, at tone `t`; with `apart:`, 5 tones darker at a time (down to 20) until it is ΔE `d` from every other accent and status color; without `tone:`, at the lightest tone where the brand's lightest color as text on it reaches the contrast level's `text:` |
   | `hct(hue, chroma, tone)` | an input's default | that color |
   | `grey()`, `tinted(input, chroma: c)` | the neutral | pure grey, or `input`'s hue at chroma `c` |
   """

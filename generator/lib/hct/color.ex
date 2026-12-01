@@ -2,14 +2,15 @@
 # utils/math_utils.ts. Copyright 2021 Google LLC. Licensed under the Apache License,
 # Version 2.0 (the "License"); you may not use this file except in compliance with the
 # License. You may obtain a copy of the License at
-# http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable law or
-# agreed to in writing, software distributed under the License is distributed on an
-# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-# implied. See the License for the specific language governing permissions and
-# limitations under the License.
+# http://www.apache.org/licenses/LICENSE-2.0 (a copy is in LICENSES/Apache-2.0.txt).
+# Unless required by applicable law or agreed to in writing, software distributed under
+# the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the specific language governing
+# permissions and limitations under the License.
 #
 # Changed for Spectra: ported to Elixir, operation for operation, so results match the
-# original's (test/golden). Colors are integers 0xRRGGBB, without alpha.
+# original's (test/golden); only the functions Spectra uses. Colors are integers
+# 0xRRGGBB, without alpha.
 defmodule Spectra.Generator.Hct.Color do
   @moduledoc false
 
@@ -17,12 +18,6 @@ defmodule Spectra.Generator.Hct.Color do
     {0.41233895, 0.35762064, 0.18051042},
     {0.2126, 0.7152, 0.0722},
     {0.01932141, 0.11916382, 0.95034478}
-  }
-
-  @xyz_to_srgb {
-    {3.2413774792388685, -1.5376652402851851, -0.49885366846268053},
-    {-0.9691452513005321, 1.8758853451067872, 0.04156585616912061},
-    {0.05562093689691305, -0.20395524564742123, 1.0571799111220335}
   }
 
   @white_point_d65 {95.047, 100.0, 108.883}
@@ -44,14 +39,6 @@ defmodule Spectra.Generator.Hct.Color do
 
   def from_linrgb({r, g, b}), do: from_rgb(delinearized(r), delinearized(g), delinearized(b))
 
-  def from_xyz(x, y, z) do
-    {{m00, m01, m02}, {m10, m11, m12}, {m20, m21, m22}} = @xyz_to_srgb
-    linear_r = m00 * x + m01 * y + m02 * z
-    linear_g = m10 * x + m11 * y + m12 * z
-    linear_b = m20 * x + m21 * y + m22 * z
-    from_rgb(delinearized(linear_r), delinearized(linear_g), delinearized(linear_b))
-  end
-
   def xyz(rgb) do
     r = linearized(red(rgb))
     g = linearized(green(rgb))
@@ -71,8 +58,6 @@ defmodule Spectra.Generator.Hct.Color do
   end
 
   def y_from_lstar(lstar), do: 100.0 * lab_invf((lstar + 16.0) / 116.0)
-
-  def lstar_from_y(y), do: lab_f(y / 100.0) * 116.0 - 16.0
 
   def linearized(component) do
     normalized = component / 255.0
@@ -117,8 +102,6 @@ defmodule Spectra.Generator.Hct.Color do
   def clamp_int(min, _max, input) when input < min, do: min
   def clamp_int(_min, max, input) when input > max, do: max
   def clamp_int(_min, _max, input), do: input
-
-  def clamp_double(min, max, input), do: input |> max(min) |> min(max)
 
   def sanitize_degrees(degrees) do
     degrees = :math.fmod(degrees, 360.0)

@@ -23,7 +23,7 @@ defmodule Spectra.Generator.ExampleContract do
 
   group "On accents" do
     role :on_accent, light: :lightest, dark: :darkest
-    on_accents below: 3.0, light: :darkest, dark: :darkest
+    on_accents below: 3.0, otherwise: :on_accent, light: :darkest, dark: :darkest
   end
 
   group "Containers" do

@@ -13,7 +13,9 @@ defmodule Spectra.Generator.Checks do
     list stays true. Keys: `mode`, `kind`, `role`, `on`, `ratio`, `need`,
     `components`.
   - `:bounds`: every palette color lies within the darkest and lightest
-    color's tones (to the rounding of a name, half a tone).
+    color's tones.
+  - `:brand`: every light value the brand keeps is for a role the system has
+    (an `on_<accent>` exists only for an accent white doesn't read on).
   - `:palette`: no name is given to two colors.
   - `:derived`: an accent the contract derived doesn't look like another accent
     or a status color: ΔE at least 5, where colors start to look alike (the
@@ -39,34 +41,38 @@ defmodule Spectra.Generator.Checks do
       contrast(pairs, roles, system.modes, hex, ctx) ++
       bounds(system, ctx) ++
       palette(collisions) ++
-      derived(ctx)
+      derived(ctx) ++
+      brand(ctx.brand, roles)
   end
 
   @doc """
   The pairs a contract's components draw, with these roles:
   `[%{kind, role, on, components}]`, each pair once. In a component for each
-  accent, `:on` is the accent's own on-color where it has one.
+  accent, `:on` is the accent's own on-color where it has one, else the one
+  the contract's `on_accents` names `otherwise:`.
   """
   def pairs(contract, roles) do
+    otherwise = Enum.find_value(contract.roles, &(&1.kind == :on_accents && &1.otherwise))
+
     for c <- contract.components,
         accent <- if(c.each_accent, do: contract.accents, else: [nil]),
         p <- c.pairs,
         on <- p.on do
-      {%{kind: p.kind, role: resolve(p.role, accent, roles), on: resolve(on, accent, roles)},
-       c.name}
+      resolve = &resolve(&1, accent, roles, otherwise)
+      {%{kind: p.kind, role: resolve.(p.role), on: resolve.(on)}, c.name}
     end
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Enum.map(fn {pair, components} -> Map.put(pair, :components, Enum.uniq(components)) end)
     |> Enum.sort_by(&{&1.role, &1.on, &1.kind})
   end
 
-  defp resolve(:accent, accent, _), do: accent
-  defp resolve(:container, accent, _), do: Contract.container(accent)
+  defp resolve(:accent, accent, _, _), do: accent
+  defp resolve(:container, accent, _, _), do: Contract.container(accent)
 
-  defp resolve(:on, accent, roles),
-    do: if(Contract.on(accent) in roles, do: Contract.on(accent), else: :on_accent)
+  defp resolve(:on, accent, roles, otherwise),
+    do: if(Contract.on(accent) in roles, do: Contract.on(accent), else: otherwise)
 
-  defp resolve(name, _, _), do: name
+  defp resolve(name, _, _, _), do: name
 
   defp completeness(pairs, roles, modes, hex) do
     missing =
@@ -136,7 +142,7 @@ defmodule Spectra.Generator.Checks do
   end
 
   defp bounds(system, ctx) do
-    {lo, hi} = {ctx.inputs.darkest.tone - 0.5, ctx.inputs.lightest.tone + 0.5}
+    {lo, hi} = {ctx.inputs.darkest.tone, ctx.inputs.lightest.tone}
 
     for color <- system.palette, tone = Hct.tone(color.hex), tone < lo or tone > hi do
       error(
@@ -164,6 +170,16 @@ defmodule Spectra.Generator.Checks do
         :derived,
         "#{a.name} (derived) is ΔE #{Float.round(d, 1)} from #{b.name}; give it, or tune the contract",
         role: a.name
+      )
+    end
+  end
+
+  defp brand(brand, roles) do
+    for {role, _} <- brand.light, role not in roles do
+      error(
+        :brand,
+        "light: #{role} is kept, but the system has no #{role}; remove it",
+        role: role
       )
     end
   end

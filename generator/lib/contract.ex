@@ -23,7 +23,7 @@ defmodule Spectra.Generator.Contract do
 
       group "On accents" do
         role :on_accent, light: :lightest, dark: :darkest
-        on_accents below: 3.0, light: :darkest, dark: :darkest
+        on_accents below: 3.0, otherwise: :on_accent, light: :darkest, dark: :darkest
       end
 
       group "Containers" do
@@ -43,12 +43,16 @@ defmodule Spectra.Generator.Contract do
     palette as the one `tone/1` reads; `containers` makes `<accent>_container`
     for each of them, and `on_accents` makes `on_<accent>` for each accent whose
     light value has less than `below:` against `lightest` (white text on it
-    doesn't read), unless the brand keeps white on it (`white_on`).
+    doesn't read), unless the brand keeps white on it (`white_on`); the other
+    accents take the role `otherwise:` names.
   - `text`, `muted` and `mark` in a component are the pairs it draws, a role on
     one or more roles, checked at the contrast level's `text:`, `muted:` or
     `mark:`. In a component with `each_accent: true`, `:accent`, `:container`
-    and `:on` stand for each accent, its container and its on-color.
+    and `:on` stand for each accent, its container and its on-color (its own,
+    or the one `on_accents` names `otherwise:`).
   - A role names only roles declared before it; a component names roles only.
+  - Input defaults are rules too (`hct/3`, `derive/2`, `neutral_tone/1`): a
+    contract holds no colors.
 
   Every mistake fails at compile time and points at its line.
 
@@ -62,15 +66,15 @@ defmodule Spectra.Generator.Contract do
   - `input`: `%{name, kind, default, harmonize}`, `kind` one of `:accent`,
     `:status`, `:neutral`, `:darkest`, `:lightest`;
   - `level`: `%{name, text, muted, mark}`, the first is the one checked;
-  - `declaration`: `%{kind, name, names, group, light, dark, below}` in the
-    contract's order, `kind` one of `:role`, `:accents`, `:on_accents`,
-    `:containers` (`name` for a role, `names` for accents, `below` for
-    on-colors);
+  - `declaration`: `%{kind, name, names, group, light, dark, below, otherwise}`
+    in the contract's order, `kind` one of `:role`, `:accents`, `:on_accents`,
+    `:containers` (`name` for a role, `names` for accents, `below` and
+    `otherwise` for on-colors);
   - `accents`: the accents' names, in order;
   - `component`: `%{name, each_accent, pairs: [%{kind, role, on: [role]}]}`.
   """
 
-  import Spectra.Generator.Rules, only: [fail!: 3, hex?: 1, name?: 1]
+  import Spectra.Generator.Rules, only: [fail!: 3, name?: 1]
 
   @levels [:text, :muted, :mark]
   @placeholders [:accent, :container, :on]
@@ -286,13 +290,13 @@ defmodule Spectra.Generator.Contract do
           derive_error(from, opts, accents)
 
         {:accent, other} ->
-          color_error(other)
+          hct_error(other)
 
         {:status, nil} ->
-          "a status needs a default:, a color or hct(…)"
+          "a status needs a default:, hct(…)"
 
         {:status, other} ->
-          color_error(other)
+          hct_error(other)
 
         {:neutral, :grey} ->
           nil
@@ -306,8 +310,8 @@ defmodule Spectra.Generator.Contract do
         {_, {:neutral_tone, t}} ->
           if :neutral in kinds, do: tone_error(t), else: "declare neutral before it"
 
-        {_, other} ->
-          if hex?(other), do: nil, else: "default: is \"#RRGGBB\" or neutral_tone(t)"
+        {_, _} ->
+          "default: is neutral_tone(t); a contract holds no colors"
       end
 
     error =
@@ -379,7 +383,7 @@ defmodule Spectra.Generator.Contract do
 
     names = Enum.map(state.accents, if(kind == :containers, do: &container/1, else: &on/1))
     new_names!(names, state, fail)
-    extra = if kind == :on_accents, do: [:below], else: []
+    extra = if kind == :on_accents, do: [:below, :otherwise], else: []
     {light, dark} = modes!(node.opts, extra, "#{kind}", fail)
     context = if kind == :containers, do: :accent, else: :neutral
     options = if kind == :containers, do: [:until, :step], else: []
@@ -388,10 +392,25 @@ defmodule Spectra.Generator.Contract do
 
     below = node.opts[:below]
 
+    otherwise = node.opts[:otherwise]
+
     if kind == :on_accents and not (is_number(below) and below >= 1),
       do: fail.("on_accents: below: is a contrast ratio, got #{inspect(below)}")
 
-    declaration = %{declaration(node, kind) | light: light, dark: dark, below: below}
+    if kind == :on_accents and otherwise not in state.names,
+      do:
+        fail.(
+          "on_accents: otherwise: names the on-color declared before it that the other accents take, got #{inspect(otherwise)}"
+        )
+
+    declaration = %{
+      declaration(node, kind)
+      | light: light,
+        dark: dark,
+        below: below,
+        otherwise: otherwise
+    }
+
     %{state | roles: [declaration | state.roles], names: Enum.reverse(names) ++ state.names}
   end
 
@@ -415,6 +434,9 @@ defmodule Spectra.Generator.Contract do
     known_keys!(node.opts, [:on], fail, what)
     on = List.wrap(node.opts[:on])
     if on == [], do: fail.("#{what}: on: names the roles it is drawn on")
+
+    if :on in [role | on] and not Enum.any?(state.roles, &(&1.kind == :on_accents)),
+      do: fail.("#{what}: :on stands for an accent's on-color; declare on_accents before it")
 
     for name <- [role | on] do
       cond do
@@ -441,7 +463,16 @@ defmodule Spectra.Generator.Contract do
   end
 
   defp declaration(node, kind),
-    do: %{kind: kind, name: nil, names: nil, group: node.group, light: nil, dark: nil, below: nil}
+    do: %{
+      kind: kind,
+      name: nil,
+      names: nil,
+      group: node.group,
+      light: nil,
+      dark: nil,
+      below: nil,
+      otherwise: nil
+    }
 
   defp new_names!(names, state, fail) do
     for name <- names, name in state.names, do: fail.("role #{inspect(name)} is declared twice")
@@ -493,6 +524,11 @@ defmodule Spectra.Generator.Contract do
             else: "from(:darkest | :lightest, n), n a whole number of tones"
 
         {type, level, opts} when type in [:reach, :light_or_reach] ->
+          unknown =
+            if Keyword.keyword?(opts),
+              do: Enum.reject(List.wrap(opts[:on]), &(&1 in state.names)),
+              else: []
+
           cond do
             type == :light_or_reach and mode != :dark ->
               "light_or_reach is a dark value only"
@@ -503,7 +539,7 @@ defmodule Spectra.Generator.Contract do
             not Keyword.keyword?(opts) or Keyword.keys(opts) != [:on] ->
               "#{type}(level, on: roles)"
 
-            (unknown = Enum.reject(List.wrap(opts[:on]), &(&1 in state.names))) != [] ->
+            unknown != [] ->
               "#{type}: on: names roles declared before it, got #{inspect(unknown)}"
 
             true ->
@@ -528,11 +564,13 @@ defmodule Spectra.Generator.Contract do
       )
 
   defp tone_options_error(opts, allowed) do
+    extra = if Keyword.keyword?(opts), do: Keyword.keys(opts) -- allowed, else: []
+
     cond do
       not Keyword.keyword?(opts) ->
         "tone options must be a keyword list"
 
-      (extra = Keyword.keys(opts) -- allowed) != [] ->
+      extra != [] ->
         "tone: option #{Enum.map_join(extra, ", ", &inspect/1)} isn't allowed here"
 
       Keyword.has_key?(opts, :keep_from) and tone_error(opts[:keep_from]) ->
@@ -559,25 +597,31 @@ defmodule Spectra.Generator.Contract do
     end
   end
 
-  defp color_error({:hct, h, c, t}) do
+  defp hct_error({:hct, h, c, t}) do
     if is_number(h) and is_number(c) and c >= 0 and is_number(t) and t >= 0 and t <= 100,
       do: nil,
       else: "hct(hue, chroma, tone): numbers, chroma ≥ 0, tone 0–100"
   end
 
-  defp color_error(other),
-    do: if(hex?(other), do: nil, else: "default: is \"#RRGGBB\", hct(…) or derive(…)")
+  defp hct_error(_),
+    do: "default: is hct(…) or derive(…); a contract holds no colors"
 
   defp derive_error(from, opts, accents) do
     cond do
       from not in accents ->
         "derive: names an accent input declared before it, got #{inspect(from)}"
 
-      not Keyword.keyword?(opts) or Keyword.keys(opts) -- [:turn, :chroma] != [] ->
-        "derive(input, turn: degrees, chroma: c)"
+      not Keyword.keyword?(opts) or Keyword.keys(opts) -- [:turn, :chroma, :tone, :apart] != [] ->
+        "derive(input, turn: degrees, chroma: c, tone: t, apart: ΔE)"
 
       not Enum.all?(Keyword.values(opts), &is_number/1) ->
-        "derive: turn: and chroma: are numbers"
+        "derive: turn:, chroma:, tone: and apart: are numbers"
+
+      Keyword.has_key?(opts, :apart) and not Keyword.has_key?(opts, :tone) ->
+        "derive: apart: moves tone: darker; give tone: too"
+
+      Keyword.has_key?(opts, :tone) and tone_error(opts[:tone]) ->
+        "derive: " <> tone_error(opts[:tone])
 
       true ->
         nil

@@ -32,17 +32,18 @@ mix spectra.gen --check  # CI: fails when a check fails or a generated file is o
 mix test                 # Eyra's Palette and Roles against its spec
 ```
 
-`brands/config/config.exs` names the contract, the brands and the target folders. To paste into Prism, copy the groups in `targets/prism/<brand>.ex` over the color groups in Prism's `design/lib/tokens.ex`. Prism's colors have one value, so the file holds the light values, with each role's dark value as a comment.
+`brands/config/config.exs` names the contract, the brands and the target folders. To paste into Prism, copy the groups in `targets/prism/<brand>.ex` over the color groups in Prism's `design/lib/tokens.ex`. Prism's colors have one value, so the file holds the light values, with each role's dark value as a comment. Pasting works once Prism's 0.9.0 renames are in: today's `components.ex` and shadows still name the old colors.
 
 ## Repository layout
 
 | Path | What |
 |---|---|
 | `generator/` | The generator (Mix app `spectra_generator`): `contract.ex` and `brand.ex` (the DSLs), `rules.ex`, `hct.ex` and `hct/` (the port), `contrast.ex`, `system.ex` (the build), `checks.ex`, `prism.ex` (the Prism target), `mix/tasks/spectra.gen.ex`. `test/golden/` holds material-color-utilities' values the port is checked against. |
-| `contract/` | The contract (`spectra_contract`), and its property test: brands of one to three random colors pass in dark. |
+| `contract/` | The contract (`spectra_contract`), and its property test: brands of one to three random colors pass every check, but for the light misses of the brand's own colors. |
 | `brands/` | The brands (`spectra_brands`), the config of `mix spectra.gen`, and each brand's tests. |
 | `targets/prism/` | The Prism target's files, one per brand. `check/` compiles them in Prism's own schema (CI checks out Prism's `develop`). |
+| `LICENSES/`, `NOTICE` | The licence of the ported HCT files, and which files they are. |
 
 ## Licence
 
-None yet. The HCT port carries Apache-2.0's notice from material-color-utilities; see `NOTICE`.
+Spectra has none yet. The HCT port's files are material-color-utilities' and stay under its Apache-2.0 licence (`LICENSES/Apache-2.0.txt`); `NOTICE` lists them.

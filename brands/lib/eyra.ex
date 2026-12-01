@@ -49,9 +49,10 @@ defmodule Spectra.Brands.Eyra do
   accept :on_accent, on: :tertiary, ratio: 2.99
   accept :on_accent, on: :success, ratio: 2.5
   accept :on_accent, on: :warning, ratio: 2.44
-  # The accents as text and borders on the page, and in the select's menu.
+  # The accents as text and borders on the page, and in the select's menu (hovered too).
   accept :primary, on: :surface, ratio: 4.29
   accept :primary, on: :surface_bright, ratio: 4.29
+  accept :primary, on: :surface_container, ratio: 3.97
   accept :secondary, on: :surface, ratio: 1.46
   accept :tertiary, on: :surface, ratio: 2.99
   accept :success, on: :surface, ratio: 2.5
@@ -63,8 +64,11 @@ defmodule Spectra.Brands.Eyra do
   accept :success, on: :success_container, ratio: 2.37
   accept :warning, on: :warning_container, ratio: 2.16
   accept :error, on: :error_container, ratio: 4.37
-  # Placeholders (#999999) and borders (#CCCCCC).
+  # Placeholders and the incomplete step's number (#999999), borders and the text field
+  # prefix's line (#CCCCCC).
   accept :on_surface_variant, on: :surface, ratio: 2.84
   accept :on_surface_variant, on: :surface_container_low, ratio: 2.72
+  accept :on_surface_variant, on: :surface_container_high, ratio: 2.45
   accept :outline, on: :surface, ratio: 1.6
+  accept :outline, on: :surface_container_low, ratio: 1.53
 end

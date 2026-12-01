@@ -52,7 +52,11 @@ defmodule Mix.Tasks.Spectra.Gen do
     end
 
     for s <- systems do
-      accepted = Enum.count(s.findings, &(&1.severity == :accepted))
+      # A pair can miss as text and as a mark at once: one accept, counted once.
+      accepted =
+        for(%{severity: :accepted} = f <- s.findings, uniq: true, do: {f.role, f.on})
+        |> length()
+
       Mix.shell().info("#{s.brand}: checks pass; #{accepted} light misses accepted")
     end
 

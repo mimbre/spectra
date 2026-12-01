@@ -36,7 +36,7 @@
     color :grey_20, "#303030"
     color :grey_24, "#393939"
     color :grey_43, "#666666"
-    color :grey_46, "#6D6D6D"
+    color :grey_47, "#6F6F6F"
     color :grey_63, "#999999"
     color :grey_80, "#C6C6C6"
     color :grey_82, "#CCCCCC"
@@ -102,7 +102,7 @@
     color :on_surface, :grey_13
     # dark: grey_63
     color :on_surface_variant, :grey_63
-    # dark: grey_46
+    # dark: grey_47
     color :outline, :grey_82
   end
 

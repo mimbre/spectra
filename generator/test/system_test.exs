@@ -202,4 +202,31 @@ defmodule Spectra.Generator.SystemTest do
              &(&1.check == :derived and &1.message =~ "secondary (derived) is ΔE 0.0 from error")
            )
   end
+
+  test "a generated color takes the brand's color of the same name, so none is lost" do
+    # A primary at tone 90: its container, tone 90 of its palette, would round to its name.
+    primary = Hct.to_hex(180, 30, 90.2)
+    s = build(primary: primary)
+    assert hex(s, :primary, :light) == primary
+    assert hex(s, :primary_container, :light) == primary
+    refute Enum.any?(Checks.errors(s), &(&1.check == :palette))
+  end
+
+  test "a derived accent without tone: reads with the brand's lightest color as its text" do
+    s = build(primary: "#00696E", lightest: "#E0E0E0")
+    assert Contrast.ratio("#E0E0E0", input(s, :secondary).hex) >= 4.5
+  end
+
+  test "a kept light value for a role the system doesn't have is an error" do
+    # Teal takes white text, so it gets no on_primary.
+    s = build(primary: "#00696E", light: [on_primary: "#000000"])
+
+    assert [
+             %{
+               check: :brand,
+               message: "light: on_primary is kept, but the system has no on_primary; remove it"
+             }
+           ] =
+             Enum.filter(Checks.errors(s), &(&1.check == :brand))
+  end
 end

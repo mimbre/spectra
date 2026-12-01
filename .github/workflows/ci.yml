@@ -89,7 +89,7 @@ jobs:
       - run: mix spectra.gen --check
 
   prism:
-    name: "Prism target: pastes into Prism's design"
+    name: "Prism target: compiles in Prism's schema"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,7 +106,8 @@ jobs:
         with:
           version-file: .tool-versions
           version-type: strict
-      # Each file in targets/prism/, pasted into a design: it compiles in
+      # Each file in targets/prism/, in a design of its own (not yet pasted into Prism's
+      # tokens.ex, which needs Prism's 0.9.0 renames first): it compiles in
       # Prism.Generator.Schema, mix format leaves it as it is, and Prism's web,
       # design-tools, Swift and Kotlin targets take it.
       - name: The Prism target's files in Prism's schema

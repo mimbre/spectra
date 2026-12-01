@@ -8,7 +8,9 @@ defmodule Spectra.Brands.EyraTest do
     %{system: System.build(Spectra.Brands.Eyra.__brand__())}
   end
 
-  # eyra-colors.md section 2: Palette, 38 colors over 7 hues.
+  # eyra-colors.md section 2: Palette, 38 colors over 7 hues. One departs from it: the
+  # dark border is grey_47, not grey_46, because it must reach 3:1 on the text field
+  # prefix's fill (grey_15) too, not only on the page; grey_46 has 2.92 there.
   @palette [
     blue_30: "#003DA9",
     blue_51: "#4272EF",
@@ -39,7 +41,7 @@ defmodule Spectra.Brands.EyraTest do
     grey_20: "#303030",
     grey_24: "#393939",
     grey_43: "#666666",
-    grey_46: "#6D6D6D",
+    grey_47: "#6F6F6F",
     grey_63: "#999999",
     grey_80: "#C6C6C6",
     grey_82: "#CCCCCC",
@@ -73,7 +75,7 @@ defmodule Spectra.Brands.EyraTest do
     surface_bright: {:grey_100, :grey_24},
     on_surface: {:grey_13, :grey_90},
     on_surface_variant: {:grey_63, :grey_63},
-    outline: {:grey_82, :grey_46},
+    outline: {:grey_82, :grey_47},
     neutral: {:grey_43, :grey_80},
     shadow: {:grey_13, :grey_13}
   ]
@@ -94,12 +96,12 @@ defmodule Spectra.Brands.EyraTest do
            ]
   end
 
-  test "the Palette of eyra-colors.md", %{system: s} do
+  test "the Palette of eyra-colors.md (but the dark border)", %{system: s} do
     assert Enum.map(s.palette, &{&1.name, &1.hex}) == @palette
     assert {s.darkest, s.lightest} == {:grey_13, :grey_100}
   end
 
-  test "the Roles of eyra-colors.md, light and dark", %{system: s} do
+  test "the Roles of eyra-colors.md, light and dark (but the dark border)", %{system: s} do
     assert Enum.map(s.roles, &{&1.name, {&1.values.light, &1.values.dark}}) == @roles
   end
 
@@ -109,8 +111,9 @@ defmodule Spectra.Brands.EyraTest do
   end
 
   # eyra-colors.md section 3 lists white on coral, green and orange, placeholders and
-  # borders; the components' pairs add white on blue and blue on white (4.29), and the
-  # accents as text on the page and on their own containers.
+  # borders; the components' pairs add white on blue and blue on white (4.29), the
+  # accents as text on the page and on their own containers, the text field prefix's
+  # line, and the incomplete step's number.
   test "the light misses Eyra keeps, each accepted with its ratio", %{system: s} do
     accepted =
       for %{severity: :accepted} = f <- s.findings, uniq: true, do: {f.role, f.on, f.ratio}

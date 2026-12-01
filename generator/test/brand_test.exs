@@ -105,4 +105,14 @@ defmodule Spectra.Generator.BrandTest do
       Brand.new(ExampleContract, primary: "teal")
     end
   end
+
+  test "a kept on-color for an accent that keeps white fails" do
+    error =
+      assert_raise CompileError, fn ->
+        compile(@primary <> ~s(  white_on [:primary]\n  light on_primary: "#000000"))
+      end
+
+    assert Exception.message(error) =~
+             "light: on_primary is kept, but white_on :primary means it has no on_primary"
+  end
 end
