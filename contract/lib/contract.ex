@@ -1,16 +1,16 @@
 defmodule Spectra.Contract do
   @moduledoc """
-  The color system, without a brand: what a brand gives, the contrast a pair
+  The color system, without its colors: its inputs (the key colors), the contrast a pair
   needs, the Roles and how each is derived per mode, and the pairs the
   Components draw. It implements the color system written for Prism
   (2026-12-01-color-system.md); the section numbers below are that document's.
 
-  A brand (`Spectra.Generator.Brand`) gives the colors. What it leaves out, the
-  inputs' defaults give, so one color is enough.
+  A target's inputs (`Spectra.Generator.Inputs`) give the colors. What they leave
+  out, the defaults give, so one color is enough.
   """
   use Spectra.Generator.Contract
 
-  # What a brand gives (section 1). Only `primary` is required. The colors the contract
+  # The inputs (section 1). Only `primary` is required. The colors the contract
   # makes sit at tone 40, as M3's do: white text reads on them, they read as text on the
   # page and on their tone-90 containers. A derived accent that would look like another
   # accent or status color (a near-grey primary) goes darker until it doesn't. The status
@@ -31,7 +31,7 @@ defmodule Spectra.Contract do
   # later, as a second level.
   contrast :standard, text: 4.5, muted: 4.5, mark: 3.0
 
-  # Light: the brand's colors as given (section 3). Dark (section 4): tone 75; from 80 up
+  # Light: the inputs' colors as given (section 3). Dark (section 4): tone 75; from 80 up
   # an accent keeps its value; two that land within ΔE 5 of each other move apart, the
   # earlier to 70 and the later to 80.
   group "Accents" do

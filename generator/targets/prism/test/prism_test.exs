@@ -1,18 +1,18 @@
-defmodule Spectra.Generator.PrismTest do
+defmodule Spectra.Targets.PrismTest do
   use ExUnit.Case, async: true
 
-  alias Spectra.Generator.ExampleBrand
+  alias Spectra.Generator.ExampleInputs
   alias Spectra.Generator.Header
-  alias Spectra.Generator.Prism
   alias Spectra.Generator.System
+  alias Spectra.Targets.Prism
 
   setup_all do
-    [{path, body}] = ExampleBrand.__brand__() |> System.build() |> Prism.files()
+    [{path, body}] = ExampleInputs.__inputs__() |> System.build() |> Prism.files()
     %{path: path, body: body}
   end
 
-  test "one file per brand, named after it", %{path: path} do
-    assert path == "example_brand.ex"
+  test "one file per inputs module, named after it", %{path: path} do
+    assert path == "example_inputs.ex"
   end
 
   test "Palette first, as colors; then each group of Roles, as aliases", %{body: body} do

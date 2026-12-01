@@ -16,7 +16,7 @@ defmodule Spectra.Generator.Hct do
   ported from Google's material-color-utilities 0.4.0 and checked against it
   (`test/golden/hct.json`).
 
-  Colors are `"#RRGGBB"` strings, upper case, as in a contract and a brand.
+  Colors are `"#RRGGBB"` strings, upper case, as in a system's inputs.
   """
 
   alias Spectra.Generator.Hct.Cam16

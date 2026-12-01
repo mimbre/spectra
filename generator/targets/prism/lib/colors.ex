@@ -1,10 +1,10 @@
-defmodule Spectra.Brands.Eyra do
+defmodule Spectra.Targets.Prism.Colors do
   @moduledoc """
-  Eyra's colors (2026-12-01-eyra-colors.md): the logo's blue, gold, coral and
-  grey1, the status colors, and the light values Prism has today, which light
-  mode keeps.
+  The Prism target's inputs, Prism's colors as planned on 1 December 2026:
+  the key colors blue, gold, coral and grey1, the status colors, and the light
+  values Prism has today, which light mode keeps (`Spectra.Generator.Inputs`).
   """
-  use Spectra.Generator.Brand, contract: Spectra.Contract
+  use Spectra.Generator.Inputs, contract: Spectra.Contract
 
   # All three accents and the status colors, so the contract derives none. `as:` names
   # the hue in Palette (`blue_51`).
@@ -16,7 +16,7 @@ defmodule Spectra.Brands.Eyra do
   color :error, "#DB1E1E", as: :red
   neutral grey(), as: :grey
 
-  # grey1: no black anywhere. It is also the logo's fourth color.
+  # grey1: no black anywhere. It is also the fourth key color.
   darkest "#222222"
   lightest "#FFFFFF"
 
@@ -40,7 +40,7 @@ defmodule Spectra.Brands.Eyra do
   # they get no on-color of their own; gold gets grey1.
   white_on [:tertiary, :success, :warning]
 
-  # Light misses Eyra keeps: light mode keeps today's values, and no contrast fixes are
+  # Light misses Prism keeps: light mode keeps today's values, and no contrast fixes are
   # planned. Ratios rounded down to two decimals. A new miss fails the check, and so
   # does one of these once it passes.
   #

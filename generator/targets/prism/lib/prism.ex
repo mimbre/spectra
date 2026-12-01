@@ -1,8 +1,9 @@
-defmodule Spectra.Generator.Prism do
+defmodule Spectra.Targets.Prism do
   @moduledoc """
-  The Prism target: a brand's Palette and Roles in the DSL of Prism's design
+  The Prism target's writer: an input's Palette and Roles in the DSL of Prism's design
   (`Prism.Generator.Schema`), to paste into Prism's `design/lib/tokens.ex` over
-  its color groups. One file per brand, `<brand>.ex`.
+  its color groups. One file per inputs module, named after it:
+  `Spectra.Targets.Prism.Colors` gives `colors.ex`.
 
   - Palette is a group of `color :teal_40, "#00696E"`, first, because a Prism
     alias must come after the color it names.
@@ -19,7 +20,7 @@ defmodule Spectra.Generator.Prism do
 
   require EEx
 
-  @template Path.join(__DIR__, "prism/colors.ex.eex")
+  @template Path.join(__DIR__, "tokens.ex.eex")
   @external_resource @template
   EEx.function_from_file(:defp, :render, @template, [:assigns])
 
@@ -35,11 +36,10 @@ defmodule Spectra.Generator.Prism do
 
     body =
       render(
-        title: system.brand |> Atom.to_string() |> Macro.camelize(),
         palette: system.palette,
         groups: groups
       )
 
-    [{"#{system.brand}.ex", body}]
+    [{"#{system.name}.ex", body}]
   end
 end

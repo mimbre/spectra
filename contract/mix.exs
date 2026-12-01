@@ -5,7 +5,7 @@ defmodule Spectra.Contract.MixProject do
     [
       app: :spectra_contract,
       version: "0.1.0",
-      description: "Spectra's contract: the brand-free color system",
+      description: "Spectra's contract: the color system, without its colors",
       elixir: "~> 1.19",
       start_permanent: Mix.env() == :prod,
       deps: deps()

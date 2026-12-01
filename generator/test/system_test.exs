@@ -1,15 +1,15 @@
 defmodule Spectra.Generator.SystemTest do
   use ExUnit.Case, async: true
 
-  alias Spectra.Generator.Brand
+  alias Spectra.Generator.Inputs
   alias Spectra.Generator.Checks
   alias Spectra.Generator.Contrast
-  alias Spectra.Generator.ExampleBrand
+  alias Spectra.Generator.ExampleInputs
   alias Spectra.Generator.ExampleContract
   alias Spectra.Generator.Hct
   alias Spectra.Generator.System
 
-  defp build(values), do: System.build(Brand.new(ExampleContract, values))
+  defp build(values), do: System.build(Inputs.new(ExampleContract, values))
 
   # A role's color in a mode, as `"#RRGGBB"`.
   defp hex(system, role, mode) do
@@ -22,15 +22,15 @@ defmodule Spectra.Generator.SystemTest do
   defp input(system, name), do: Enum.find(system.inputs, &(&1.name == name))
 
   setup_all do
-    %{example: System.build(ExampleBrand.__brand__())}
+    %{example: System.build(ExampleInputs.__inputs__())}
   end
 
   test "the example builds without errors", %{example: s} do
     assert Checks.errors(s) == []
-    assert s.brand == :example_brand and s.modes == [:light, :dark] and s.level == :standard
+    assert s.name == :example_inputs and s.modes == [:light, :dark] and s.level == :standard
   end
 
-  test "a brand's colors are kept as given in light", %{example: s} do
+  test "the inputs' colors are kept as given in light", %{example: s} do
     assert hex(s, :primary, :light) == "#00696E"
     assert hex(s, :error, :light) == "#F2C94C"
     assert hex(s, :primary_container, :light) == "#CCF0F0"
@@ -49,7 +49,7 @@ defmodule Spectra.Generator.SystemTest do
     assert Contrast.ratio("#FFFFFF", Hct.tone(hue, chroma, round(tone) + 1)) < 4.5
   end
 
-  test "a status the brand leaves out is the contract's, turned toward primary" do
+  test "a status the inputs leave out is the contract's, turned toward primary" do
     s = build(primary: "#00696E")
     default = Hct.to_hex(25, 84, 40)
     assert input(s, :error).hex == Hct.harmonize(default, "#00696E")
@@ -70,7 +70,7 @@ defmodule Spectra.Generator.SystemTest do
     assert hex(s, :error, :dark) == Hct.tone(h2, c2, 80)
   end
 
-  test "an accent white text doesn't read on gets its own on-color, unless the brand keeps white" do
+  test "an accent white text doesn't read on gets its own on-color, unless the inputs keep white" do
     s = build(primary: "#00696E", error: "#F2C94C")
     assert role?(s, :on_error) and not role?(s, :on_primary)
     assert hex(s, :on_error, :light) == hex(s, :surface, :dark)
@@ -142,14 +142,14 @@ defmodule Spectra.Generator.SystemTest do
     assert %{name: :teal_92, hue: :teal, tone: 92, hex: "#CCF0F0"} in s.palette
   end
 
-  test "a light miss the brand accepts is accepted; at another ratio it is an error", %{
+  test "a light miss the inputs accept is accepted; at another ratio it is an error", %{
     example: s
   } do
     assert %{severity: :accepted, mode: :light, role: :error, on: :surface, ratio: 1.58} =
              Enum.find(s.findings, &(&1.role == :error and &1.on == :surface))
 
-    brand = %{ExampleBrand.__brand__() | accept: [%{role: :error, on: :surface, ratio: 1.6}]}
-    errors = brand |> System.build() |> Checks.errors() |> Enum.map(& &1.message)
+    inputs = %{ExampleInputs.__inputs__() | accept: [%{role: :error, on: :surface, ratio: 1.6}]}
+    errors = inputs |> System.build() |> Checks.errors() |> Enum.map(& &1.message)
 
     assert Enum.any?(
              errors,
@@ -158,13 +158,13 @@ defmodule Spectra.Generator.SystemTest do
   end
 
   test "an accept for a pair that passes is an error, so the list stays true" do
-    brand = %{
-      ExampleBrand.__brand__()
+    inputs = %{
+      ExampleInputs.__inputs__()
       | accept:
-          ExampleBrand.__brand__().accept ++ [%{role: :on_surface, on: :surface, ratio: 2.0}]
+          ExampleInputs.__inputs__().accept ++ [%{role: :on_surface, on: :surface, ratio: 2.0}]
     }
 
-    errors = brand |> System.build() |> Checks.errors() |> Enum.map(& &1.message)
+    errors = inputs |> System.build() |> Checks.errors() |> Enum.map(& &1.message)
 
     assert errors == [
              "accept on_surface on surface: no component draws a miss there now; remove it"
@@ -203,7 +203,7 @@ defmodule Spectra.Generator.SystemTest do
            )
   end
 
-  test "a generated color takes the brand's color of the same name, so none is lost" do
+  test "a generated color takes the inputs' color of the same name, so none is lost" do
     # A primary at tone 90: its container, tone 90 of its palette, would round to its name.
     primary = Hct.to_hex(180, 30, 90.2)
     s = build(primary: primary)
@@ -212,7 +212,7 @@ defmodule Spectra.Generator.SystemTest do
     refute Enum.any?(Checks.errors(s), &(&1.check == :palette))
   end
 
-  test "a derived accent without tone: reads with the brand's lightest color as its text" do
+  test "a derived accent without tone: reads with the inputs' lightest color as its text" do
     s = build(primary: "#00696E", lightest: "#E0E0E0")
     assert Contrast.ratio("#E0E0E0", input(s, :secondary).hex) >= 4.5
   end
@@ -223,10 +223,10 @@ defmodule Spectra.Generator.SystemTest do
 
     assert [
              %{
-               check: :brand,
+               check: :inputs,
                message: "light: on_primary is kept, but the system has no on_primary; remove it"
              }
            ] =
-             Enum.filter(Checks.errors(s), &(&1.check == :brand))
+             Enum.filter(Checks.errors(s), &(&1.check == :inputs))
   end
 end

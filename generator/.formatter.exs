@@ -1,4 +1,4 @@
-# Used by "mix format". The contract and brand DSLs are written without parentheses,
+# Used by "mix format". The contract and inputs DSLs are written without parentheses,
 # here and in a project that uses them (`import_deps: [:spectra_generator]`).
 dsl = [
   # contract
@@ -20,7 +20,7 @@ dsl = [
   text: 2,
   muted: 2,
   mark: 2,
-  # brand
+  # inputs
   color: 2,
   color: 3,
   neutral: 2,
@@ -30,7 +30,11 @@ dsl = [
 ]
 
 [
-  inputs: ["{mix,.formatter}.exs", "{config,lib,test}/**/*.{ex,exs}"],
+  inputs: [
+    "{mix,.formatter}.exs",
+    "{config,lib,test}/**/*.{ex,exs}",
+    "targets/*/{lib,test}/**/*.{ex,exs}"
+  ],
   locals_without_parens: dsl,
   export: [locals_without_parens: dsl]
 ]

@@ -2,19 +2,19 @@ defmodule Spectra.Generator.Checks do
   @moduledoc """
   The checks a built system must pass (color-system.md section 9). Each
   returns findings, `%{check, severity, message}` plus the check's own keys;
-  `severity` is `:error`, or `:accepted` for a light miss the brand keeps.
+  `severity` is `:error`, or `:accepted` for a light miss the inputs keep.
 
   - `:completeness`: every role a component draws exists, with a value in every
     mode.
   - `:contrast`: every pair the components draw, in every mode, at the
     contract's level (`text`, `muted`, `mark`). Dark has no exceptions. A light
-    miss is an error unless the brand accepts it with that ratio; an accepted
+    miss is an error unless the inputs accept it with that ratio; an accepted
     pair that passes now, or that no component draws, is an error too, so the
     list stays true. Keys: `mode`, `kind`, `role`, `on`, `ratio`, `need`,
     `components`.
   - `:bounds`: every palette color lies within the darkest and lightest
     color's tones.
-  - `:brand`: every light value the brand keeps is for a role the system has
+  - `:inputs`: every light value the inputs keep is for a role the system has
     (an `on_<accent>` exists only for an accent white doesn't read on).
   - `:palette`: no name is given to two colors.
   - `:derived`: an accent the contract derived doesn't look like another accent
@@ -42,7 +42,7 @@ defmodule Spectra.Generator.Checks do
       bounds(system, ctx) ++
       palette(collisions) ++
       derived(ctx) ++
-      brand(ctx.brand, roles)
+      kept(ctx.source, roles)
   end
 
   @doc """
@@ -93,7 +93,7 @@ defmodule Spectra.Generator.Checks do
   end
 
   defp contrast(pairs, roles, modes, hex, ctx) do
-    accepted = ctx.brand.accept
+    accepted = ctx.source.accept
 
     findings =
       for mode <- modes,
@@ -174,10 +174,10 @@ defmodule Spectra.Generator.Checks do
     end
   end
 
-  defp brand(brand, roles) do
-    for {role, _} <- brand.light, role not in roles do
+  defp kept(source, roles) do
+    for {role, _} <- source.light, role not in roles do
       error(
-        :brand,
+        :inputs,
         "light: #{role} is kept, but the system has no #{role}; remove it",
         role: role
       )

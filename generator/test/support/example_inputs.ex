@@ -1,8 +1,8 @@
-defmodule Spectra.Generator.ExampleBrand do
+defmodule Spectra.Generator.ExampleInputs do
   @moduledoc false
-  # A brand of the example contract: a teal primary and a yellow error, so the error gets
+  # Inputs of the example contract: a teal primary and a yellow error, so the error gets
   # its own on-color, and a kept container.
-  use Spectra.Generator.Brand, contract: Spectra.Generator.ExampleContract
+  use Spectra.Generator.Inputs, contract: Spectra.Generator.ExampleContract
 
   color :primary, "#00696E", as: :teal
   color :error, "#F2C94C", as: :yellow

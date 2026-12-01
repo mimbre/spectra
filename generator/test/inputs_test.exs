@@ -1,17 +1,17 @@
-defmodule Spectra.Generator.BrandTest do
+defmodule Spectra.Generator.InputsTest do
   use ExUnit.Case, async: true
 
-  alias Spectra.Generator.Brand
-  alias Spectra.Generator.ExampleBrand
+  alias Spectra.Generator.Inputs
+  alias Spectra.Generator.ExampleInputs
   alias Spectra.Generator.ExampleContract
 
   # `body` starts on line 3 of the compiled file.
   defp compile(body) do
-    module = "Brand#{System.unique_integer([:positive])}"
+    module = "Inputs#{System.unique_integer([:positive])}"
 
     Code.compile_string(
-      "defmodule #{module} do\n  use Spectra.Generator.Brand, contract: Spectra.Generator.ExampleContract\n#{body}\nend\n",
-      "brand.ex"
+      "defmodule #{module} do\n  use Spectra.Generator.Inputs, contract: Spectra.Generator.ExampleContract\n#{body}\nend\n",
+      "inputs.ex"
     )
   end
 
@@ -23,23 +23,23 @@ defmodule Spectra.Generator.BrandTest do
 
   @primary ~s(  color :primary, "#00696E"\n)
 
-  test "a brand compiles into plain data" do
-    brand = ExampleBrand.__brand__()
-    assert brand.name == :example_brand
-    assert brand.contract == ExampleContract
+  test "inputs compile into plain data" do
+    inputs = ExampleInputs.__inputs__()
+    assert inputs.name == :example_inputs
+    assert inputs.contract == ExampleContract
 
     assert [%{input: :primary, hex: "#00696E", as: :teal}, %{input: :error, as: :yellow}] =
-             brand.colors
+             inputs.colors
 
-    assert brand.neutral == %{value: :grey, as: :grey}
-    assert brand.darkest == "#1E1E1E" and brand.lightest == nil
-    assert brand.light == [primary_container: "#CCF0F0"]
-    assert %{role: :error, on: :surface, ratio: 1.58} in brand.accept
+    assert inputs.neutral == %{value: :grey, as: :grey}
+    assert inputs.darkest == "#1E1E1E" and inputs.lightest == nil
+    assert inputs.light == [primary_container: "#CCF0F0"]
+    assert %{role: :error, on: :surface, ratio: 1.58} in inputs.accept
   end
 
-  test "a brand gives the contract's required inputs" do
+  test "the inputs give the contract's required inputs" do
     error = assert_raise CompileError, fn -> compile(~s(  darkest "#1E1E1E")) end
-    assert Exception.message(error) =~ "the brand gives no primary; the contract requires it"
+    assert Exception.message(error) =~ "the inputs give no primary; the contract requires it"
   end
 
   test "a color names an input of the contract" do
@@ -91,18 +91,18 @@ defmodule Spectra.Generator.BrandTest do
     assert Exception.message(error) =~ "two hues are named :teal"
   end
 
-  test "new/2 makes a brand from plain values, checked the same way" do
-    brand = Brand.new(ExampleContract, primary: "#00696E", name: :user)
-    assert brand.name == :user
-    assert brand.colors == [%{input: :primary, hex: "#00696E", as: :primary}]
-    assert brand.file == nil
+  test "new/2 makes inputs from plain values, checked the same way" do
+    inputs = Inputs.new(ExampleContract, primary: "#00696E", name: :user)
+    assert inputs.name == :user
+    assert inputs.colors == [%{input: :primary, hex: "#00696E", as: :primary}]
+    assert inputs.file == nil
 
-    assert_raise ArgumentError, ~r/the brand gives no primary/, fn ->
-      Brand.new(ExampleContract, [])
+    assert_raise ArgumentError, ~r/the inputs give no primary/, fn ->
+      Inputs.new(ExampleContract, [])
     end
 
     assert_raise ArgumentError, ~r/write colors as/, fn ->
-      Brand.new(ExampleContract, primary: "teal")
+      Inputs.new(ExampleContract, primary: "teal")
     end
   end
 

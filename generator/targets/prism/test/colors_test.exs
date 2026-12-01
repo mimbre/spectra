@@ -1,16 +1,17 @@
-defmodule Spectra.Brands.EyraTest do
+defmodule Spectra.Targets.Prism.ColorsTest do
   use ExUnit.Case, async: true
 
   alias Spectra.Generator.Checks
   alias Spectra.Generator.System
 
   setup_all do
-    %{system: System.build(Spectra.Brands.Eyra.__brand__())}
+    %{system: System.build(Spectra.Targets.Prism.Colors.__inputs__())}
   end
 
-  # eyra-colors.md section 2: Palette, 38 colors over 7 hues. One departs from it: the
-  # dark border is grey_47, not grey_46, because it must reach 3:1 on the text field
-  # prefix's fill (grey_15) too, not only on the page; grey_46 has 2.92 there.
+  # The Palette planned for Prism on 1 December 2026: 38 colors over 7 hues. One departs
+  # from that plan: the dark border is grey_47, not grey_46, because it must reach 3:1 on
+  # the text field prefix's fill (grey_15) too, not only on the page; grey_46 has 2.92
+  # there.
   @palette [
     blue_30: "#003DA9",
     blue_51: "#4272EF",
@@ -52,7 +53,7 @@ defmodule Spectra.Brands.EyraTest do
     grey_100: "#FFFFFF"
   ]
 
-  # eyra-colors.md section 3: Roles, light → dark.
+  # The Roles planned for Prism, light → dark.
   @roles [
     primary: {:blue_51, :blue_75},
     secondary: {:gold_85, :gold_85},
@@ -80,7 +81,36 @@ defmodule Spectra.Brands.EyraTest do
     shadow: {:grey_13, :grey_13}
   ]
 
-  test "Eyra gives every accent and status color, so none is derived", %{system: s} do
+  # Prism's accepted light misses, role on role, with their ratios: today's light values.
+  @accepted [
+    {:on_accent, :primary, 4.29},
+    {:on_accent, :tertiary, 2.99},
+    {:on_accent, :success, 2.5},
+    {:on_accent, :warning, 2.44},
+    {:primary, :surface, 4.29},
+    {:primary, :surface_bright, 4.29},
+    {:primary, :surface_container, 3.97},
+    {:secondary, :surface, 1.46},
+    {:tertiary, :surface, 2.99},
+    {:success, :surface, 2.5},
+    {:warning, :surface, 2.44},
+    {:primary, :primary_container, 3.57},
+    {:secondary, :secondary_container, 1.26},
+    {:tertiary, :tertiary_container, 2.57},
+    {:success, :success_container, 2.37},
+    {:warning, :warning_container, 2.16},
+    {:error, :error_container, 4.37},
+    {:on_surface_variant, :surface, 2.84},
+    {:on_surface_variant, :surface_container_low, 2.72},
+    {:on_surface_variant, :surface_container_high, 2.45},
+    {:outline, :surface, 1.6},
+    {:outline, :surface_container_low, 1.53}
+  ]
+
+  # Every value Prism's colors build is here, so a change to one shows in a pull request:
+  # the generated Prism file is not kept in git.
+
+  test "Prism gives every accent and status color, so none is derived", %{system: s} do
     given = for i <- s.inputs, i.given, do: i.name
 
     assert given == [
@@ -96,12 +126,12 @@ defmodule Spectra.Brands.EyraTest do
            ]
   end
 
-  test "the Palette of eyra-colors.md (but the dark border)", %{system: s} do
+  test "the planned Palette (but the dark border)", %{system: s} do
     assert Enum.map(s.palette, &{&1.name, &1.hex}) == @palette
     assert {s.darkest, s.lightest} == {:grey_13, :grey_100}
   end
 
-  test "the Roles of eyra-colors.md, light and dark (but the dark border)", %{system: s} do
+  test "the planned Roles, light and dark (but the dark border)", %{system: s} do
     assert Enum.map(s.roles, &{&1.name, {&1.values.light, &1.values.dark}}) == @roles
   end
 
@@ -110,20 +140,14 @@ defmodule Spectra.Brands.EyraTest do
     refute Enum.any?(s.findings, &(&1.mode == :dark))
   end
 
-  # eyra-colors.md section 3 lists white on coral, green and orange, placeholders and
-  # borders; the components' pairs add white on blue and blue on white (4.29), the
-  # accents as text on the page and on their own containers, the text field prefix's
-  # line, and the incomplete step's number.
-  test "the light misses Eyra keeps, each accepted with its ratio", %{system: s} do
+  # The plan lists white on coral, green and orange, placeholders and borders; the
+  # components' pairs add white on blue and blue on white (4.29), the accents as text on
+  # the page and on their own containers, the text field prefix's line, and the
+  # incomplete step's number.
+  test "the light misses Prism keeps, each accepted with its ratio", %{system: s} do
     accepted =
       for %{severity: :accepted} = f <- s.findings, uniq: true, do: {f.role, f.on, f.ratio}
 
-    assert {:on_accent, :tertiary, 2.99} in accepted
-    assert {:on_accent, :success, 2.5} in accepted
-    assert {:on_accent, :warning, 2.44} in accepted
-    assert {:on_accent, :primary, 4.29} in accepted
-    assert {:on_surface_variant, :surface, 2.84} in accepted
-    assert {:outline, :surface, 1.6} in accepted
-    assert length(accepted) == length(Spectra.Brands.Eyra.__brand__().accept)
+    assert Enum.sort(accepted) == Enum.sort(@accepted)
   end
 end

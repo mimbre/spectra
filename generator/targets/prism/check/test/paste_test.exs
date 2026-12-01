@@ -1,10 +1,12 @@
 defmodule Spectra.PrismCheck.PasteTest do
   use ExUnit.Case, async: true
 
-  # Every file the Prism target writes, pasted into a design as Prism's tokens.ex holds it.
-  @pattern Path.expand("../../*.ex", __DIR__)
+  # Every file the Prism target writes (generator/targets/prism/out/, gitignored: run
+  # `mix spectra.gen` in generator/ first), in a design of its own, as Prism's tokens.ex
+  # would hold it.
+  @pattern Path.expand("../../out/*.ex", __DIR__)
 
-  test "the Prism target wrote files" do
+  test "the Prism target wrote files: run mix spectra.gen in generator/ first" do
     assert Path.wildcard(@pattern) != []
   end
 

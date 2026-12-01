@@ -1,10 +1,10 @@
 defmodule Spectra.Generator.Contract do
   @moduledoc """
-  The DSL of a contract: a color system without a brand. A module that `use`s
-  it declares what a brand gives (its inputs), the contrast a pair needs, the
+  The DSL of a contract: a color system without its colors. A module that
+  `use`s it declares its inputs (the key colors), the contrast a pair needs, the
   Roles and how each is derived per mode, and the pairs the Components draw.
   Values are rules (`Spectra.Generator.Rules`), never colors: the colors come
-  from a brand (`Spectra.Generator.Brand`).
+  from a target's inputs (`Spectra.Generator.Inputs`).
 
       inputs do
         accent :primary
@@ -43,7 +43,7 @@ defmodule Spectra.Generator.Contract do
     palette as the one `tone/1` reads; `containers` makes `<accent>_container`
     for each of them, and `on_accents` makes `on_<accent>` for each accent whose
     light value has less than `below:` against `lightest` (white text on it
-    doesn't read), unless the brand keeps white on it (`white_on`); the other
+    doesn't read), unless the inputs keep white on it (`white_on`); the other
     accents take the role `otherwise:` names.
   - `text`, `muted` and `mark` in a component are the pairs it draws, a role on
     one or more roles, checked at the contrast level's `text:`, `muted:` or
@@ -90,10 +90,10 @@ defmodule Spectra.Generator.Contract do
     end
   end
 
-  @doc "The inputs a brand gives, each with its default."
+  @doc "The inputs, the key colors, each with its default."
   defmacro inputs(do: body), do: block(:inputs, nil, body, __CALLER__)
 
-  @doc "An accent input. Without `default:` a brand must give it."
+  @doc "An accent input. Without `default:` the inputs must give it."
   defmacro accent(name, opts \\ []), do: node(:accent, [name: name], opts, __CALLER__)
 
   @doc "A status input: `default:` a color, `harmonize:` the accent it turns toward."
@@ -547,7 +547,7 @@ defmodule Spectra.Generator.Contract do
           end
 
         hex when is_binary(hex) ->
-          "a contract holds no colors; write a rule (a brand gives the colors)"
+          "a contract holds no colors; write a rule (the inputs give the colors)"
 
         other ->
           "unknown rule #{inspect(other)}"

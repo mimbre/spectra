@@ -1,9 +1,9 @@
 defmodule Spectra.PrismCheck.MixProject do
   use Mix.Project
 
-  # Prism's generator, from a checkout of novasoftwarefoundation/prism: CI checks it out
-  # beside Spectra's; elsewhere set PRISM to the checkout.
-  @prism System.get_env("PRISM", "../../../prism")
+  # Prism's generator, from a checkout of novasoftwarefoundation/prism: set PRISM to the
+  # checkout (CI checks it out beside Spectra's).
+  @prism System.get_env("PRISM", "../../../../prism")
 
   def project do
     [

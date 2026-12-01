@@ -14,7 +14,7 @@ defmodule Spectra.Generator.Contrast do
     (lighter + 5.0) / (darker + 5.0)
   end
 
-  @doc "The ratio rounded down to two decimals, as reports and brands write it."
+  @doc "The ratio rounded down to two decimals, as reports and `accept` write it."
   def rounded(ratio), do: Float.floor(ratio * 100) / 100
 
   defp y(hex) do

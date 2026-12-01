@@ -1,20 +1,20 @@
 defmodule Spectra.Generator.System do
   @moduledoc """
-  Builds a color system from a brand (`Spectra.Generator.Brand`) and the
-  contract it names: the brand's inputs with the contract's defaults for what
-  it leaves out, the Roles in every mode by the contract's rules, the Palette
-  they use, and the checks' findings (`Spectra.Generator.Checks`).
+  Builds a color system from its inputs (`Spectra.Generator.Inputs`) and the
+  contract they name: the key colors with the contract's defaults for what the
+  inputs leave out, the Roles in every mode by the contract's rules, the
+  Palette they use, and the checks' findings (`Spectra.Generator.Checks`).
 
-  A pure function from plain data to plain data, so a brand made at runtime
-  (`Spectra.Generator.Brand.new/2`) builds the same way as a brand module.
+  A pure function from plain data to plain data, so inputs made at runtime
+  (`Spectra.Generator.Inputs.new/2`) build the same way as an inputs module.
 
-  A color a rule generates in a hue takes the brand's own color where one of
-  the brand's colors in that hue has the same name (hue and rounded tone): the
-  brand's color is kept, and one name never stands for two colors.
+  A color a rule generates in a hue takes one of the inputs' own colors where
+  that one, in the same hue, has the same name (hue and rounded tone): the
+  inputs' color is kept, and one name never stands for two colors.
 
   ## The system as data
 
-      %{brand: name, contract: module, files: [path], modes: [:light, :dark],
+      %{name: name, contract: module, files: [path], modes: [:light, :dark],
         level: name, inputs: [input], palette: [color], darkest: name,
         lightest: name, roles: [role], findings: [finding]}
 
@@ -35,23 +35,23 @@ defmodule Spectra.Generator.System do
 
   @modes [:light, :dark]
 
-  @doc "The system of `brand`, as described in the module doc."
-  def build(brand) do
-    contract = brand.contract.__contract__()
+  @doc "The system of `source`, a target's inputs (`__inputs__/0`), as described in the module doc."
+  def build(source) do
+    contract = source.contract.__contract__()
     level = hd(contract.contrast)
-    inputs = inputs(contract, brand, level)
+    inputs = inputs(contract, source, level)
 
     ctx = %{
       contract: contract,
-      brand: brand,
+      source: source,
       level: level,
       inputs: inputs,
-      given: given(contract, brand, inputs),
+      own: own(contract, source, inputs),
       lo: Float.ceil(inputs.darkest.tone),
       hi: Float.floor(inputs.lightest.tone)
     }
 
-    {roles, light} = evaluate(ctx, :light, expand(contract, brand), %{})
+    {roles, light} = evaluate(ctx, :light, expand(contract, source), %{})
     {roles, dark} = evaluate(ctx, :dark, roles, light)
     roles = flat(roles)
     values = %{light: light, dark: dark}
@@ -59,9 +59,9 @@ defmodule Spectra.Generator.System do
     {palette, names, collisions} = name_palette(ctx, roles, values)
 
     system = %{
-      brand: brand.name,
-      contract: brand.contract,
-      files: Enum.reject([contract.file, brand.file], &is_nil/1),
+      name: source.name,
+      contract: source.contract,
+      files: Enum.reject([contract.file, source.file], &is_nil/1),
       modes: @modes,
       level: level.name,
       inputs:
@@ -92,10 +92,10 @@ defmodule Spectra.Generator.System do
   # Every input, each after the ones it reads: a derived accent reads its source and the
   # lightest color, a harmonized status its accent, a tinted neutral its accent, and the
   # darkest and lightest the neutral.
-  defp inputs(contract, brand, level) do
+  defp inputs(contract, source, level) do
     by_name = Map.new(contract.inputs, &{&1.name, &1})
-    given = Map.new(brand.colors, &{&1.input, &1})
-    env = %{by_name: by_name, given: given, brand: brand, level: level}
+    colors = Map.new(source.colors, &{&1.input, &1})
+    env = %{by_name: by_name, colors: colors, source: source, level: level}
     Enum.reduce(contract.inputs, %{}, &resolve(&1.name, &2, env, []))
   end
 
@@ -116,7 +116,7 @@ defmodule Spectra.Generator.System do
   end
 
   defp reads(%{kind: kind} = input, env) when kind in [:accent, :status] do
-    case {env.given[input.name], input.default} do
+    case {env.colors[input.name], input.default} do
       {nil, {:derive, from, opts}} ->
         [from, :lightest] ++ if(opts[:apart], do: others(input, env), else: [])
 
@@ -129,7 +129,7 @@ defmodule Spectra.Generator.System do
   end
 
   defp reads(%{kind: :neutral} = input, env) do
-    case if(env.brand.neutral, do: env.brand.neutral.value, else: input.default) do
+    case if(env.source.neutral, do: env.source.neutral.value, else: input.default) do
       {:tinted, from, _} -> [from]
       _ -> []
     end
@@ -142,12 +142,12 @@ defmodule Spectra.Generator.System do
     for {name, %{kind: kind} = other} <- env.by_name,
         kind in [:accent, :status],
         name != input.name,
-        env.given[name] != nil or not match?({:derive, _, _}, other.default),
+        env.colors[name] != nil or not match?({:derive, _, _}, other.default),
         do: name
   end
 
   defp input(%{kind: kind} = input, acc, env) when kind in [:accent, :status] do
-    case env.given[input.name] do
+    case env.colors[input.name] do
       %{hex: hex, as: as} -> color(input, hex, as, true)
       nil -> color(input, default(input, acc, env.level), input.name, false)
     end
@@ -155,8 +155,8 @@ defmodule Spectra.Generator.System do
 
   defp input(%{kind: :neutral} = input, acc, env) do
     {value, as} =
-      if env.brand.neutral,
-        do: {env.brand.neutral.value, env.brand.neutral.as},
+      if env.source.neutral,
+        do: {env.source.neutral.value, env.source.neutral.as},
         else: {input.default, :neutral}
 
     {hue, chroma} =
@@ -172,14 +172,14 @@ defmodule Spectra.Generator.System do
       chroma: chroma,
       as: as,
       hex: nil,
-      given: env.brand.neutral != nil
+      given: env.source.neutral != nil
     }
   end
 
   defp input(%{kind: anchor, default: {:neutral_tone, t}} = input, acc, env) do
     neutral = acc.neutral
 
-    case Map.fetch!(env.brand, anchor) do
+    case Map.fetch!(env.source, anchor) do
       nil -> color(input, Hct.tone(neutral.hue, neutral.chroma, t), neutral.as, false)
       hex -> color(input, hex, neutral.as, true)
     end
@@ -236,14 +236,14 @@ defmodule Spectra.Generator.System do
     Enum.find(tones, &(nearest.(&1) >= d)) || Enum.max_by(tones, nearest)
   end
 
-  # The brand's own colors by hue and rounded tone: its inputs, and the light values it
-  # keeps, each in the hue of the role it is for.
-  defp given(contract, brand, inputs) do
+  # The inputs' own colors by hue and rounded tone: the key colors given, and the light
+  # values kept, each in the hue of the role it is for.
+  defp own(contract, source, inputs) do
     from_inputs =
       for {_, %{given: true, hex: hex} = i} <- inputs, is_binary(hex), do: {i.as, hex}
 
     from_light =
-      for {role, "#" <> _ = hex} <- brand.light,
+      for {role, "#" <> _ = hex} <- source.light,
           do: {palette_of(%{inputs: inputs}, role_palette(contract, role)).as, hex}
 
     Enum.reduce(from_inputs ++ from_light, %{}, fn {as, hex}, acc ->
@@ -260,8 +260,8 @@ defmodule Spectra.Generator.System do
 
   # The contract's declarations as roles; `on_accents` stays a declaration until the
   # light accents are known.
-  defp expand(contract, brand) do
-    overrides = Map.new(brand.light)
+  defp expand(contract, source) do
+    overrides = Map.new(source.light)
 
     Enum.flat_map(contract.roles, fn d ->
       role = fn name, palette ->
@@ -305,7 +305,7 @@ defmodule Spectra.Generator.System do
         %{kind: :on_accents} = d, {done, values} ->
           on =
             for accent <- ctx.contract.accents,
-                accent not in ctx.brand.white_on,
+                accent not in ctx.source.white_on,
                 Contrast.ratio(ctx.inputs.lightest.hex, values[accent].hex) < d.below do
               name = Contract.on(accent)
 
@@ -443,11 +443,11 @@ defmodule Spectra.Generator.System do
   defp kept?(ctx, role, opts),
     do: opts[:keep_from] != nil and ctx.inputs[role.palette].tone >= opts[:keep_from]
 
-  # Tone `t` of a palette, or the brand's own color of that name.
+  # Tone `t` of a palette, or the inputs' own color of that name.
   defp tone(ctx, palette, t) do
     p = palette_of(ctx, palette)
 
-    case Map.fetch(ctx.given, {p.as, round(t)}) do
+    case Map.fetch(ctx.own, {p.as, round(t)}) do
       {:ok, hex} -> %{hex: hex, hue: p.as}
       :error -> %{hex: Hct.tone(p.hue, p.chroma, t), hue: p.as}
     end
@@ -461,7 +461,7 @@ defmodule Spectra.Generator.System do
 
   # Every color the roles use, and the darkest and lightest, each named by its hue and
   # tone. Returns the palette, `{hex, hue} => name`, and the names given to two colors
-  # (two of the brand's own colors, as generated ones take the brand's).
+  # (two of the inputs' own colors, as generated ones take the inputs').
   defp name_palette(ctx, roles, values) do
     used =
       [ctx.inputs.darkest, ctx.inputs.lightest]
