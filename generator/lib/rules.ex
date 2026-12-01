@@ -32,7 +32,7 @@ defmodule Spectra.Generator.Rules do
   def tinted(input, opts), do: {:tinted, input, opts}
 
   @doc false
-  # Whether `value` is a "#RRGGBB" color, upper case as Prism writes it.
+  # Whether `value` is a "#RRGGBB" color, upper case, as the targets write it.
   def hex?(value), do: is_binary(value) and Regex.match?(~r/\A#[0-9A-F]{6}\z/, value)
 
   @doc false

@@ -140,8 +140,8 @@ defmodule Spectra.Contract do
   component :checkbox do
     mark :outline, on: :surface
     mark :primary, on: :surface
-    # the check mark
-    mark :on_accent, on: :primary
+    # the check mark: primary's on-color
+    mark :on, on: :primary
   end
 
   component :radio do
@@ -172,7 +172,7 @@ defmodule Spectra.Contract do
   component :step_indicator do
     # incomplete: the number on its fill
     muted :on_surface_variant, on: :surface_container_high
-    # current and complete: white on primary and success
-    text :on_accent, on: [:primary, :success]
+    # current and complete: the on-color of primary and of success
+    text :on, on: [:primary, :success]
   end
 end

@@ -51,6 +51,10 @@ defmodule Spectra.Generator.ExampleContract do
     text :accent, on: :container
   end
 
+  component :checkbox do
+    mark :on, on: :primary
+  end
+
   component :field do
     text :on_surface, on: :surface
     muted :on_surface_variant, on: [:surface, :surface_container]

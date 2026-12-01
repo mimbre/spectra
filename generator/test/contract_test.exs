@@ -219,6 +219,40 @@ defmodule Spectra.Generator.ContractTest do
     )
   end
 
+  test ":on outside each_accent is drawn on accents only" do
+    assert_compile_error(
+      "  accents [:primary], light: input(), dark: tone(75)\n  role :on_accent, light: :lightest, dark: :darkest\n  on_accents below: 3.0, otherwise: :on_accent, light: :darkest, dark: :darkest\n  component :b do\n    text :on, on: [:primary, :surface]\n  end",
+      ":on here is each accent's on-color, so on: names accents only",
+      16
+    )
+  end
+
+  test "a status can't harmonize toward an accent derived with apart:" do
+    base =
+      String.replace(
+        @base,
+        "    accent :primary\n",
+        "    accent :primary\n    accent :secondary, default: derive(:primary, tone: 40, apart: 5.0)\n    status :success, default: hct(140, 50, 40), harmonize: :secondary\n"
+      )
+
+    assert_compile_error("", "they would read each other in a circle", 6, base)
+  end
+
+  test "the neutral can't be tinted toward a derived accent" do
+    base =
+      @base
+      |> String.replace(
+        "    accent :primary\n",
+        "    accent :primary\n    accent :secondary, default: derive(:primary, tone: 40)\n"
+      )
+      |> String.replace(
+        "neutral default: grey()",
+        "neutral default: tinted(:secondary, chroma: 4)"
+      )
+
+    assert_compile_error("", "they would read each other in a circle", 6, base)
+  end
+
   test "on_accents names the on-color the other accents take" do
     assert_compile_error(
       "  accents [:primary], light: input(), dark: tone(75)\n  on_accents below: 3.0, light: :darkest, dark: :darkest",

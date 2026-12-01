@@ -5,6 +5,14 @@ defmodule Spectra.Generator.System do
   inputs leave out, the Roles in every mode by the contract's rules, the
   Palette they use, and the checks' findings (`Spectra.Generator.Checks`).
 
+  The inputs are built first, each after the ones it reads (`resolve/4`): a
+  color the inputs give reads nothing; a derived accent reads its source, the
+  lightest color and, with `apart:`, the accent and status colors that aren't
+  derived; a harmonized status reads its accent; a tinted neutral its accent;
+  darkest and lightest the neutral. The contract refuses defaults that would
+  read each other in a circle; inputs that close one (a neutral they tint
+  toward an accent the contract derives) raise here.
+
   A pure function from plain data to plain data, so inputs made at runtime
   (`Spectra.Generator.Inputs.new/2`) build the same way as an inputs module.
 

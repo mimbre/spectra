@@ -49,7 +49,8 @@ defmodule Spectra.Generator.Checks do
   The pairs a contract's components draw, with these roles:
   `[%{kind, role, on, components}]`, each pair once. In a component for each
   accent, `:on` is the accent's own on-color where it has one, else the one
-  the contract's `on_accents` names `otherwise:`.
+  the contract's `on_accents` names `otherwise:`. Elsewhere `:on` as the role
+  is the on-color of the accent it is drawn on.
   """
   def pairs(contract, roles) do
     otherwise = Enum.find_value(contract.roles, &(&1.kind == :on_accents && &1.otherwise))
@@ -58,8 +59,8 @@ defmodule Spectra.Generator.Checks do
         accent <- if(c.each_accent, do: contract.accents, else: [nil]),
         p <- c.pairs,
         on <- p.on do
-      resolve = &resolve(&1, accent, roles, otherwise)
-      {%{kind: p.kind, role: resolve.(p.role), on: resolve.(on)}, c.name}
+      role = resolve(p.role, accent || on, roles, otherwise)
+      {%{kind: p.kind, role: role, on: resolve(on, accent, roles, otherwise)}, c.name}
     end
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Enum.map(fn {pair, components} -> Map.put(pair, :components, Enum.uniq(components)) end)

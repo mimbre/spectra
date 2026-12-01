@@ -84,6 +84,23 @@ defmodule Spectra.Generator.SystemTest do
            )
   end
 
+  test ":on outside each_accent is the on-color of the accent it is drawn on" do
+    contract = ExampleContract.__contract__()
+
+    assert %{role: :on_accent} =
+             Enum.find(Checks.pairs(contract, [:on_accent]), &(&1.on == :primary))
+
+    assert %{role: :on_primary, components: [:checkbox]} =
+             Enum.find(
+               Checks.pairs(contract, [:on_accent, :on_primary]),
+               &(&1.on == :primary and &1.kind == :mark)
+             )
+
+    s = build(primary: "#FFEB3B")
+    assert role?(s, :on_primary)
+    refute Enum.any?(s.findings, &(&1[:role] == :on_accent and &1[:on] == :primary))
+  end
+
   test "a dark container moves darker, 5 at a time, until the accent reads on it", %{example: s} do
     for accent <- [:primary, :secondary, :error] do
       container = hex(s, :"#{accent}_container", :dark)
