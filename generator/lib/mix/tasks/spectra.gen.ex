@@ -9,15 +9,20 @@ defmodule Mix.Tasks.Spectra.Gen do
       config :spectra_generator,
         contract: MyApp.Contract,
         targets: [
-          acme: [writer: MyApp.Targets.Acme, inputs: [MyApp.Targets.Acme.Colors], out: "out/acme"]
+          acme: [writer: MyApp.Targets.Acme, inputs: [MyApp.Targets.Acme.Colors], out: "out/acme"],
+          acme_ios: [writer: {Spectra.Generator.Writers.Apple, []}, inputs: [...], out: "out/ios"]
         ]
 
   - `contract`: a module that uses `Spectra.Generator.Contract`.
   - `writer`: the target's module: `files/1` takes a built system
     (`Spectra.Generator.System`) and gives `[{path, body}]`; `indent/0` the
-    indent of the header line.
+    indent of the header line; optionally `comment/0`, the header's comment
+    syntax (`"#"`, the default, or `"//"`). Or `{module, opts}`, for a writer
+    any target can use (`Spectra.Generator.Writers.Apple` and `.Android`): then
+    `files/2` takes the system and `opts`.
   - `inputs`: modules that use `Spectra.Generator.Inputs` and name the contract.
-  - `out`: the folder the target's files go to, one or more per input.
+  - `out`: the folder the target's files go to, one or more per input. Targets
+    may share a folder, but not a file.
 
   The generator names no target: they live in the generator's `targets/`, and
   this config names them.
@@ -71,10 +76,17 @@ defmodule Mix.Tasks.Spectra.Gen do
       for t <- targets,
           input <- t.inputs,
           s = Map.fetch!(built, input),
-          {path, body} <- t.writer.files(s) do
+          {path, body} <- written(t, s) do
         sources = relative(s.files, t.out)
-        {Path.join(t.out, path), Header.put(sources, body, t.writer.indent())}
+        {Path.join(t.out, path), Header.put(sources, body, t.writer.indent(), comment(t.writer))}
       end
+
+    case files
+         |> Enum.frequencies_by(&Path.expand(elem(&1, 0)))
+         |> Enum.filter(&(elem(&1, 1) > 1)) do
+      [] -> :ok
+      [{path, _} | _] -> Mix.raise("two files would be written to #{Path.relative_to_cwd(path)}")
+    end
 
     for path <- leftovers(targets, files) do
       Mix.shell().info([:red, "* removing ", :reset, Path.relative_to_cwd(path)])
@@ -95,11 +107,18 @@ defmodule Mix.Tasks.Spectra.Gen do
     end
   end
 
-  # Files with the header in a target's folder that no input writes now.
+  defp written(%{writer: writer, writer_opts: nil}, system), do: writer.files(system)
+  defp written(%{writer: writer, writer_opts: opts}, system), do: writer.files(system, opts)
+
+  defp comment(writer),
+    do: if(function_exported?(writer, :comment, 0), do: writer.comment(), else: "#")
+
+  # Files with the header in a target's folder that no input writes now. Targets may
+  # share a folder.
   defp leftovers(targets, files) do
     written = MapSet.new(files, fn {path, _} -> Path.expand(path) end)
 
-    for %{out: dir} <- targets,
+    for dir <- targets |> Enum.map(& &1.out) |> Enum.uniq_by(&Path.expand/1),
         {:ok, names} <- [File.ls(dir)],
         name <- Enum.sort(names),
         path = Path.join(dir, name),
@@ -149,11 +168,19 @@ defmodule Mix.Tasks.Spectra.Gen do
       unless Keyword.keyword?(opts) and Enum.sort(Keyword.keys(opts)) == [:inputs, :out, :writer],
         do: Mix.raise("#{what}: give writer:, inputs: and out:")
 
-      writer = opts[:writer]
+      {writer, writer_opts, arity} =
+        case opts[:writer] do
+          {module, writer_opts} when is_list(writer_opts) -> {module, writer_opts, 2}
+          module -> {module, nil, 1}
+        end
 
-      unless Code.ensure_loaded?(writer) and function_exported?(writer, :files, 1) and
+      unless is_atom(writer) and Code.ensure_loaded?(writer) and
+               function_exported?(writer, :files, arity) and
                function_exported?(writer, :indent, 0),
-             do: Mix.raise("#{what}: #{inspect(writer)} is not a writer (files/1 and indent/0)")
+             do:
+               Mix.raise(
+                 "#{what}: #{inspect(writer)} is not a writer (files/#{arity} and indent/0)"
+               )
 
       if opts[:inputs] == [], do: Mix.raise("#{what}: inputs: names at least one input")
 
@@ -171,7 +198,13 @@ defmodule Mix.Tasks.Spectra.Gen do
             )
       end
 
-      %{name: name, writer: writer, inputs: opts[:inputs], out: opts[:out]}
+      %{
+        name: name,
+        writer: writer,
+        writer_opts: writer_opts,
+        inputs: opts[:inputs],
+        out: opts[:out]
+      }
     end
   end
 end
