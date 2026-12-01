@@ -88,8 +88,11 @@ jobs:
       # what the brands generate.
       - run: mix spectra.gen --check
 
+  # A required check, matched by its name: keep the name. What it checks today is that
+  # each file in targets/prism/ compiles in Prism's schema, in a design of its own; a real
+  # paste into Prism's tokens.ex needs Prism's 0.9.0 renames first.
   prism:
-    name: "Prism target: compiles in Prism's schema"
+    name: "Prism target: pastes into Prism's design"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,7 +113,7 @@ jobs:
       # tokens.ex, which needs Prism's 0.9.0 renames first): it compiles in
       # Prism.Generator.Schema, mix format leaves it as it is, and Prism's web,
       # design-tools, Swift and Kotlin targets take it.
-      - name: The Prism target's files in Prism's schema
+      - name: The Prism target's files compile in Prism's schema (not yet pasted into tokens.ex)
         working-directory: targets/prism/check
         env:
           PRISM: ${{ github.workspace }}/prism
