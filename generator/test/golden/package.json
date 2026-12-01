@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "description": "Writes hct.json, the values Spectra's HCT port is checked against, from material-color-utilities. Run: npm ci && npm run golden",
+  "type": "module",
+  "scripts": {
+    "golden": "esbuild gen.mjs --bundle --platform=node --format=esm --outfile=node_modules/.gen.mjs --log-level=error && node node_modules/.gen.mjs > hct.json"
+  },
+  "devDependencies": {
+    "@material/material-color-utilities": "0.4.0",
+    "esbuild": "0.25.12"
+  }
+}

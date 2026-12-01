@@ -1,0 +1,17 @@
+Spectra
+
+This product includes software ported from material-color-utilities
+(https://github.com/material-foundation/material-color-utilities), version 0.4.0,
+Copyright 2021 Google LLC, licensed under the Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0).
+
+The ported files, each of which carries the Apache License notice and says what
+changed:
+
+- generator/lib/hct.ex (hct/hct.ts, palettes/tonal_palette.ts, blend/blend.ts)
+- generator/lib/hct/color.ex (utils/color_utils.ts, utils/math_utils.ts)
+- generator/lib/hct/cam16.ex (hct/viewing_conditions.ts, hct/cam16.ts)
+- generator/lib/hct/solver.ex (hct/hct_solver.ts)
+
+generator/test/golden/hct.json holds values computed by material-color-utilities
+0.4.0 (generator/test/golden/gen.mjs), to check the port against.

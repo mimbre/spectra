@@ -1,0 +1,16 @@
+  #
+  # <%= @title %>'s Palette and Roles for Prism, in Prism.Generator.Schema's DSL: paste
+  # the groups below over the color groups in Prism's design/lib/tokens.ex ("Brand
+  # colors", "Status colors", "Neutral colors"). Prism's colors have one value, so these
+  # are the light values; each role's dark value is in the comment above it, until
+  # Prism's schema has modes.
+
+  group "Palette" do
+<%= for c <- @palette do %>    color :<%= c.name %>, "<%= c.hex %>"
+<% end %>  end
+<%= for {group, roles} <- @groups do %>
+  group "Roles: <%= group %>" do
+<%= for r <- roles do %>    # dark: <%= r.values.dark %>
+    color :<%= r.name %>, :<%= r.values.light %>
+<% end %>  end
+<% end %>
