@@ -7,3 +7,4 @@ cover/
 erl_crash.dump
 tmp/
 generator/targets/prism/out/
+generator/targets/estudio/out/

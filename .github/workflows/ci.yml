@@ -26,12 +26,12 @@ jobs:
           version-type: strict
       # The generic generator (lib/, test/) and the contract hold no target's colors: those
       # belong with the target that supplies them, in generator/targets/. The check looks for
-      # the Prism target's key colors. The golden values are material-color-utilities'
-      # output, not a target's.
+      # the Prism and Estudio targets' key colors. The golden values are
+      # material-color-utilities' output, not a target's.
       - name: The generator and the contract hold no target's colors
         working-directory: .
         run: |
-          if grep -rniE '4272EF|FF5E5E|FFCF60|DB1E1E|52BA12|F28D15' generator/lib generator/test contract \
+          if grep -rniE '4272EF|FF5E5E|FFCF60|DB1E1E|52BA12|F28D15|157A8A|9A6400|8A3F8F|2E7D32|A43D09|C62828' generator/lib generator/test contract \
                --exclude-dir=node_modules --exclude-dir=_build --exclude-dir=deps --exclude=hct.json; then
             echo "::error::generator/lib, generator/test or contract/ holds a target's colors. Keep them in generator/targets/."
             exit 1
@@ -128,3 +128,25 @@ jobs:
           mix deps.get
           mix format --check-formatted
           mix test --warnings-as-errors
+
+  # Tests the Estudio target (Estudio's colors against the values they must build) and
+  # generates its output fresh with the generator's Apple and Android writers. The output
+  # isn't kept in git; the test holds every value.
+  estudio_target:
+    name: "Estudio target: tests and generated output"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: generator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - run: mix compile --warnings-as-errors
+      - run: mix test targets/estudio/test --warnings-as-errors
+      # Fails when an input's checks fail.
+      - run: mix spectra.gen
