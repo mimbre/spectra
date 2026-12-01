@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+jobs:
+  generator:
+    name: "Generator: format, compile, tests"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: generator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      # The generic generator (lib/, test/) and the contract hold no target's colors: those
+      # belong with the target that supplies them, in generator/targets/. The check looks for
+      # the Prism target's key colors. The golden values are material-color-utilities'
+      # output, not a target's.
+      - name: The generator and the contract hold no target's colors
+        working-directory: .
+        run: |
+          if grep -rniE '4272EF|FF5E5E|FFCF60|DB1E1E|52BA12|F28D15' generator/lib generator/test contract \
+               --exclude-dir=node_modules --exclude-dir=_build --exclude-dir=deps --exclude=hct.json; then
+            echo "::error::generator/lib, generator/test or contract/ holds a target's colors. Keep them in generator/targets/."
+            exit 1
+          fi
+      - run: mix format --check-formatted
+      - run: mix compile --warnings-as-errors
+      # The test env also compiles test/support/; mix test's flag covers the test files.
+      - run: mix compile --warnings-as-errors
+        env:
+          MIX_ENV: test
+      # The generic generator's tests: the HCT port against material-color-utilities'
+      # golden values, the DSLs' compile errors, the rules, the checks and mix spectra.gen.
+      # The targets' tests run in the next jobs.
+      - run: mix test test --warnings-as-errors
+
+  contract:
+    name: "Contract: format, compile, tests"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contract
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - run: mix deps.get
+      - run: mix compile --warnings-as-errors
+      - run: mix format --check-formatted
+      # The roles, and the property test: inputs of one to three random colors pass every
+      # check, but for the light misses of their own colors.
+      - run: mix test --warnings-as-errors
+
+  # A required check, matched by its name: keep the name until the ruleset renames it. It
+  # tests the Prism target (its writer, and Prism's colors against the planned values)
+  # and generates its output fresh. The output isn't kept in git, so there is nothing to
+  # compare; the test holds every value.
+  prism_target:
+    name: "Brands: tests and generated files"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: generator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - run: mix compile --warnings-as-errors
+      - run: mix test targets/prism/test --warnings-as-errors
+      # Fails when an input's checks fail.
+      - run: mix spectra.gen
+
+  # A required check, matched by its name: keep the name. What it checks today is that
+  # each generated Prism file compiles in Prism's schema, in a design of its own; a real
+  # paste into Prism's tokens.ex needs Prism's 0.9.0 renames first.
+  prism_paste:
+    name: "Prism target: pastes into Prism's design"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Prism's develop: the output must compile in its schema as it is today.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: novasoftwarefoundation/prism
+          ref: develop
+          path: prism
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      # The Prism target's output, generated fresh (it isn't kept in git).
+      - name: Generate the Prism target's output
+        working-directory: generator
+        run: mix spectra.gen
+      # Each generated file, in a design of its own (not yet pasted into Prism's tokens.ex,
+      # which needs Prism's 0.9.0 renames first): it compiles in Prism.Generator.Schema,
+      # mix format leaves it as it is, and Prism's web, design-tools, Swift and Kotlin
+      # targets take it.
+      - name: The Prism target's files compile in Prism's schema (not yet pasted into tokens.ex)
+        working-directory: generator/targets/prism/check
+        env:
+          PRISM: ${{ github.workspace }}/prism
+        run: |
+          mix deps.get
+          mix format --check-formatted
+          mix test --warnings-as-errors
