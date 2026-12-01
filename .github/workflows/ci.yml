@@ -68,12 +68,12 @@ jobs:
       # check, but for the light misses of their own colors.
       - run: mix test --warnings-as-errors
 
-  # A required check, matched by its name: keep the name until the ruleset renames it. It
-  # tests the Prism target (its writer, and Prism's colors against the planned values)
-  # and generates its output fresh. The output isn't kept in git, so there is nothing to
+  # A required check, matched by its name: rename it only together with the ruleset. It
+  # tests the Prism target (its writer, and Prism's colors against the planned values) and
+  # generates its output fresh. The output isn't kept in git, so there is nothing to
   # compare; the test holds every value.
   prism_target:
-    name: "Brands: tests and generated files"
+    name: "Prism target: tests and generated output"
     runs-on: ubuntu-latest
     defaults:
       run:

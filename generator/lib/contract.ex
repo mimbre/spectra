@@ -49,7 +49,8 @@ defmodule Spectra.Generator.Contract do
     one or more roles, checked at the contrast level's `text:`, `muted:` or
     `mark:`. In a component with `each_accent: true`, `:accent`, `:container`
     and `:on` stand for each accent, its container and its on-color (its own,
-    or the one `on_accents` names `otherwise:`).
+    or the one `on_accents` names `otherwise:`). Elsewhere `:on` may be the role
+    of a pair drawn on accents only: each accent's on-color, on that accent.
   - A role names only roles declared before it; a component names roles only.
   - Input defaults are rules too (`hct/3`, `derive/2`, `neutral_tone/1`): a
     contract holds no colors.
@@ -302,7 +303,10 @@ defmodule Spectra.Generator.Contract do
           nil
 
         {:neutral, {:tinted, from, opts}} ->
-          tinted_error(from, opts, accents)
+          tinted_error(from, opts, accents) ||
+            if derived?(state.inputs, from),
+              do:
+                "tinted: #{inspect(from)} is derived, and a derived accent reads the lightest color, which reads the neutral: they would read each other in a circle"
 
         {:neutral, _} ->
           "default: is grey() or tinted(input, chroma: c)"
@@ -316,8 +320,19 @@ defmodule Spectra.Generator.Contract do
 
     error =
       error ||
-        if type == :status and harmonize != nil and harmonize not in accents,
-          do: "harmonize: names an accent input declared before it, got #{inspect(harmonize)}"
+        cond do
+          type != :status or harmonize == nil ->
+            nil
+
+          harmonize not in accents ->
+            "harmonize: names an accent input declared before it, got #{inspect(harmonize)}"
+
+          derived?(state.inputs, harmonize, :apart) ->
+            "harmonize: #{inspect(harmonize)} is derived with apart:, which reads every status: they would read each other in a circle"
+
+          true ->
+            nil
+        end
 
     if error, do: fail.("#{type} #{inspect(name)}: #{error}")
 
@@ -438,12 +453,21 @@ defmodule Spectra.Generator.Contract do
     if :on in [role | on] and not Enum.any?(state.roles, &(&1.kind == :on_accents)),
       do: fail.("#{what}: :on stands for an accent's on-color; declare on_accents before it")
 
+    # Outside each_accent, :on as the role is the on-color of each accent it's drawn on.
+    on_each = role == :on and not component.each_accent
+
+    if on_each and not Enum.all?(on, &(&1 in state.accents)),
+      do: fail.("#{what}: :on here is each accent's on-color, so on: names accents only")
+
     for name <- [role | on] do
       cond do
         name in state.names ->
           :ok
 
         component.each_accent and name in @placeholders ->
+          :ok
+
+        on_each and name == :on ->
           :ok
 
         name in @placeholders ->
@@ -626,6 +650,18 @@ defmodule Spectra.Generator.Contract do
       true ->
         nil
     end
+  end
+
+  # Whether `name` is an accent the contract derives (with `option`, if given). Unless the
+  # inputs give it, it reads other inputs, so they can't read it back.
+  defp derived?(inputs, name, option \\ nil) do
+    Enum.any?(inputs, fn
+      %{name: ^name, default: {:derive, _, opts}} ->
+        option == nil or Keyword.has_key?(opts, option)
+
+      _ ->
+        false
+    end)
   end
 
   defp tinted_error(from, opts, accents) do
