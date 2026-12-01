@@ -10,8 +10,9 @@ defmodule Spectra.Generator.Writers.Android do
     `MaterialTheme(colorScheme = …)`. It fills the slots whose role the system has,
     by Material 3's names: the accent, its on-color (its own, or `on_accent`), its
     container, and the accent as the text on its container for `primary`,
-    `secondary`, `tertiary` and `error`; the surfaces, their text and the outline.
-    The slots no role fills (the inverse colors, `surfaceDim`) keep Material 3's.
+    `secondary`, `tertiary` and `error`; the surfaces, their text and the outline;
+    the inverse colors (`inversePrimary` is the other mode's `primary`) and
+    `surfaceDim`.
 
   Options: `package:` (required), the Kotlin package; `type:`.
   """
@@ -63,8 +64,6 @@ defmodule Spectra.Generator.Writers.Android do
           end)
       end)
 
-    slots = slots(system)
-
     body = """
     //
     // Palette and Roles of #{system.name} for Jetpack Compose, light and dark. Each role is
@@ -86,16 +85,18 @@ defmodule Spectra.Generator.Writers.Android do
         // Material 3's slots the Roles fill; the others keep Material 3's.
         fun colorScheme(dark: Boolean): ColorScheme =
             if (dark) darkColorScheme(
-    #{scheme(slots, "true")}        ) else lightColorScheme(
-    #{scheme(slots, "false")}        )
+    #{scheme(system, true)}        ) else lightColorScheme(
+    #{scheme(system, false)}        )
     }
     """
 
     [{"#{type}.kt", body}]
   end
 
-  # `[{slot, role}]`: each accent slot, then each surface slot, whose role the system has.
-  defp slots(system) do
+  # `[{slot, role, dark}]` for a mode: each accent slot, each surface slot, then the
+  # inverse colors and `surfaceDim`, whose role the system has. `dark` is the mode the
+  # slot reads its role in: `inversePrimary` reads the other mode's.
+  defp slots(system, dark) do
     roles = MapSet.new(system.roles, & &1.name)
     has? = &MapSet.member?(roles, &1)
 
@@ -112,14 +113,21 @@ defmodule Spectra.Generator.Writers.Android do
         ]
       end
 
-    for {slot, role} <- List.flatten(accents) ++ @neutral_slots,
+    inverse = [
+      inverse_surface: :on_surface,
+      inverse_on_surface: :surface,
+      inverse_primary: :primary,
+      surface_dim: if(dark, do: :surface, else: :surface_container_high)
+    ]
+
+    for {slot, role} <- List.flatten(accents) ++ @neutral_slots ++ inverse,
         role && has?.(role),
-        do: {slot, role}
+        do: {slot, role, if(slot == :inverse_primary, do: not dark, else: dark)}
   end
 
-  defp scheme(slots, dark),
+  defp scheme(system, dark),
     do:
-      Enum.map_join(slots, fn {slot, role} ->
-        "            #{Writers.camel(slot)} = #{Writers.camel(role)}(#{dark}),\n"
+      Enum.map_join(slots(system, dark), fn {slot, role, mode} ->
+        "            #{Writers.camel(slot)} = #{Writers.camel(role)}(#{mode}),\n"
       end)
 end

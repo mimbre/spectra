@@ -72,7 +72,9 @@ defmodule Spectra.Generator.WritersTest do
       [_, light] = String.split(body, ") else lightColorScheme(\n")
 
       slots =
-        Regex.scan(~r/^            (\w+) = (\w+)\(false\),$/m, light, capture: :all_but_first)
+        Regex.scan(~r/^            (\w+) = (\w+)\((?:true|false)\),$/m, light,
+          capture: :all_but_first
+        )
 
       # Primary takes white (on_accent); the yellow error has its own on-color. The
       # example has no tertiary, no surface_container_low and no surface_bright.
@@ -97,10 +99,37 @@ defmodule Spectra.Generator.WritersTest do
                ["surfaceContainerLowest", "surface"],
                ["surfaceContainer", "surfaceContainer"],
                ["outline", "outline"],
-               ["outlineVariant", "outline"]
+               ["outlineVariant", "outline"],
+               ["inverseSurface", "onSurface"],
+               ["inverseOnSurface", "surface"],
+               ["inversePrimary", "primary"]
              ] == slots
 
       assert body =~ "        if (dark) darkColorScheme(\n            primary = primary(true),\n"
+    end
+
+    test "the inverse colors and surfaceDim, light and dark", %{system: s} do
+      # The example has no surface_container_high, which light's surfaceDim takes.
+      high = %{
+        Enum.find(s.roles, &(&1.name == :surface_container))
+        | name: :surface_container_high
+      }
+
+      s = %{s | roles: s.roles ++ [high]}
+      [{_, body}] = Android.files(s, package: "org.example")
+      [dark, light] = String.split(body, ") else lightColorScheme(\n")
+
+      assert dark =~
+               "            inverseSurface = onSurface(true),\n" <>
+                 "            inverseOnSurface = surface(true),\n" <>
+                 "            inversePrimary = primary(false),\n" <>
+                 "            surfaceDim = surface(true),\n"
+
+      assert light =~
+               "            inverseSurface = onSurface(false),\n" <>
+                 "            inverseOnSurface = surface(false),\n" <>
+                 "            inversePrimary = primary(true),\n" <>
+                 "            surfaceDim = surfaceContainerHigh(false),\n"
     end
   end
 end
