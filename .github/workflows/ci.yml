@@ -44,7 +44,7 @@ jobs:
           MIX_ENV: test
       # The generic generator's tests: the HCT port against material-color-utilities'
       # golden values, the DSLs' compile errors, the rules, the checks and mix spectra.gen.
-      # The targets' tests run in the next jobs.
+      # The targets' tests run in the Targets job.
       - run: mix test test --warnings-as-errors
 
   contract:
@@ -69,11 +69,11 @@ jobs:
       - run: mix test --warnings-as-errors
 
   # A required check, matched by its name: rename it only together with the ruleset. It
-  # tests the Prism target (its writer, and Prism's colors against the planned values) and
-  # generates its output fresh. The output isn't kept in git, so there is nothing to
-  # compare; the test holds every value.
-  prism_target:
-    name: "Prism target: tests and generated output"
+  # tests every target, each a folder in generator/targets/ (its writer, and its inputs
+  # against the values they must build), and generates every target's output fresh. The
+  # output isn't kept in git, so there is nothing to compare; the tests hold every value.
+  targets:
+    name: "Targets: tests and generated output"
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -87,7 +87,9 @@ jobs:
           version-file: .tool-versions
           version-type: strict
       - run: mix compile --warnings-as-errors
-      - run: mix test targets/prism/test --warnings-as-errors
+      # Every targets/<target>/test folder in one run; a failure names its file, and so
+      # its target.
+      - run: mix test targets/*/test --warnings-as-errors
       # Fails when an input's checks fail.
       - run: mix spectra.gen
 
@@ -128,25 +130,3 @@ jobs:
           mix deps.get
           mix format --check-formatted
           mix test --warnings-as-errors
-
-  # Tests the Estudio target (Estudio's colors against the values they must build) and
-  # generates its output fresh with the generator's Apple and Android writers. The output
-  # isn't kept in git; the test holds every value.
-  estudio_target:
-    name: "Estudio target: tests and generated output"
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: generator
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
-        with:
-          version-file: .tool-versions
-          version-type: strict
-      - run: mix compile --warnings-as-errors
-      - run: mix test targets/estudio/test --warnings-as-errors
-      # Fails when an input's checks fail.
-      - run: mix spectra.gen
