@@ -129,6 +129,20 @@ defmodule Spectra.Generator.SystemTest do
     assert hex(s, :on_surface_variant, :dark) == "#AAAAAA"
   end
 
+  test "dark values the inputs keep replace the contract's, and light stays derived" do
+    plain = build(primary: "#00696E")
+    s =
+      build(
+        primary: "#00696E",
+        dark: [surface_container: Spectra.Generator.Rules.tone(20), primary_container: "#003035"]
+      )
+
+    assert hex(s, :surface_container, :dark) == Hct.tone(0, 0, 20)
+    assert hex(s, :primary_container, :dark) == "#003035"
+    assert hex(s, :surface_container, :light) == hex(plain, :surface_container, :light)
+    assert hex(s, :surface, :dark) == hex(plain, :surface, :dark)
+  end
+
   test "the palette: every color the roles use, named by hue and tone, in input order", %{
     example: s
   } do

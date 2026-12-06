@@ -34,7 +34,8 @@ defmodule Spectra.Generator.Inputs do
 
       %{name: atom, file: path | nil, contract: module, colors: [%{input, hex, as}],
         neutral: %{value, as} | nil, darkest: hex | nil, lightest: hex | nil,
-        light: [{role, value}], white_on: [accent], accept: [%{role, on, ratio}]}
+        light: [{role, value}], dark: [{role, value}], white_on: [accent],
+        accept: [%{role, on, ratio}]}
   """
 
   import Spectra.Generator.Rules, only: [fail!: 3, hex?: 1, name?: 1]
@@ -66,6 +67,9 @@ defmodule Spectra.Generator.Inputs do
 
   @doc "Light values the inputs keep: `role: \"#RRGGBB\"` or `role: tone(t)`."
   defmacro light(values), do: node(:light, [values: values], [], __CALLER__)
+
+  @doc "Dark values the inputs keep, in place of the contract's: as `light/1`."
+  defmacro dark(values), do: node(:dark, [values: values], [], __CALLER__)
 
   @doc "The accents that keep white text in light, so get no on-color of their own."
   defmacro white_on(accents), do: node(:white_on, [accents: accents], [], __CALLER__)
@@ -109,7 +113,7 @@ defmodule Spectra.Generator.Inputs do
   @doc """
   Inputs from plain values, checked as an inputs module is. `values` is a
   keyword list: one entry per input color (`primary: "#00696E"`), and
-  optionally `neutral:`, `darkest:`, `lightest:`, `light:`, `white_on:` and
+  optionally `neutral:`, `darkest:`, `lightest:`, `light:`, `dark:`, `white_on:` and
   `name:` (default `:inputs`). Raises `ArgumentError` on a mistake.
   """
   def new(contract, values) do
@@ -130,8 +134,8 @@ defmodule Spectra.Generator.Inputs do
             key when key in [:darkest, :lightest] ->
               %{type: key, args: [hex: value], opts: [], line: 0}
 
-            :light ->
-              %{type: :light, args: [values: value], opts: [], line: 0}
+            mode when mode in [:light, :dark] ->
+              %{type: mode, args: [values: value], opts: [], line: 0}
 
             :white_on ->
               %{type: :white_on, args: [accents: value], opts: [], line: 0}
@@ -160,6 +164,7 @@ defmodule Spectra.Generator.Inputs do
       darkest: nil,
       lightest: nil,
       light: [],
+      dark: [],
       white_on: [],
       accept: []
     }
@@ -180,8 +185,11 @@ defmodule Spectra.Generator.Inputs do
         not Enum.any?(given.colors, &(&1.input == input)),
         do: fail.(1, "the inputs give no #{input}; the contract requires it")
 
-    for {role, _} <- given.light, accent <- given.white_on, role == Contract.on(accent) do
-      fail.(1, "light: #{role} is kept, but white_on #{inspect(accent)} means it has no #{role}")
+    for mode <- [:light, :dark],
+        {role, _} <- Map.fetch!(given, mode),
+        accent <- given.white_on,
+        role == Contract.on(accent) do
+      fail.(1, "#{mode}: #{role} is kept, but white_on #{inspect(accent)} means it has no #{role}")
     end
 
     hues =
@@ -239,24 +247,25 @@ defmodule Spectra.Generator.Inputs do
         hex!(args[:hex], fail, "#{anchor}")
         Map.put(given, anchor, args[:hex])
 
-      :light ->
+      mode when mode in [:light, :dark] ->
         values = args[:values]
-        unless Keyword.keyword?(values), do: fail.("light: a keyword list of role: value")
+        kept = Map.fetch!(given, mode)
+        unless Keyword.keyword?(values), do: fail.("#{mode}: a keyword list of role: value")
 
         for {role, value} <- values do
           unless role in contract.roles,
-            do: fail.("light: #{inspect(role)} is not a role of the contract")
+            do: fail.("#{mode}: #{inspect(role)} is not a role of the contract")
 
-          if Keyword.has_key?(given.light, role) or Enum.count(values, &(elem(&1, 0) == role)) > 1,
-            do: fail.("light: #{inspect(role)} is given twice")
+          if Keyword.has_key?(kept, role) or Enum.count(values, &(elem(&1, 0) == role)) > 1,
+            do: fail.("#{mode}: #{inspect(role)} is given twice")
 
           case value do
             {:tone, t, []} when is_number(t) and t >= 0 and t <= 100 -> :ok
-            hex -> hex!(hex, fail, "light: #{role}")
+            hex -> hex!(hex, fail, "#{mode}: #{role}")
           end
         end
 
-        %{given | light: given.light ++ values}
+        Map.put(given, mode, kept ++ values)
 
       :white_on ->
         accents = args[:accents]

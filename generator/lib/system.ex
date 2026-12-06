@@ -245,16 +245,16 @@ defmodule Spectra.Generator.System do
   end
 
   # The inputs' own colors by hue and rounded tone: the key colors given, and the light
-  # values kept, each in the hue of the role it is for.
+  # and dark values kept, each in the hue of the role it is for.
   defp own(contract, source, inputs) do
     from_inputs =
       for {_, %{given: true, hex: hex} = i} <- inputs, is_binary(hex), do: {i.as, hex}
 
-    from_light =
-      for {role, "#" <> _ = hex} <- source.light,
+    from_kept =
+      for {role, "#" <> _ = hex} <- source.light ++ source.dark,
           do: {palette_of(%{inputs: inputs}, role_palette(contract, role)).as, hex}
 
-    Enum.reduce(from_inputs ++ from_light, %{}, fn {as, hex}, acc ->
+    Enum.reduce(from_inputs ++ from_kept, %{}, fn {as, hex}, acc ->
       Map.put_new(acc, {as, round(Hct.tone(hex))}, hex)
     end)
   end
@@ -269,7 +269,7 @@ defmodule Spectra.Generator.System do
   # The contract's declarations as roles; `on_accents` stays a declaration until the
   # light accents are known.
   defp expand(contract, source) do
-    overrides = Map.new(source.light)
+    overrides = %{light: Map.new(source.light), dark: Map.new(source.dark)}
 
     Enum.flat_map(contract.roles, fn d ->
       role = fn name, palette ->
@@ -278,8 +278,8 @@ defmodule Spectra.Generator.System do
           group: d.group,
           palette: palette,
           kind: d.kind,
-          light: Map.get(overrides, name, d.light),
-          dark: d.dark
+          light: Map.get(overrides.light, name, d.light),
+          dark: Map.get(overrides.dark, name, d.dark)
         }
       end
 
@@ -322,8 +322,8 @@ defmodule Spectra.Generator.System do
                 group: d.group,
                 palette: :neutral,
                 kind: :on,
-                light: Map.get(d.overrides, name, d.light),
-                dark: d.dark
+                light: Map.get(d.overrides.light, name, d.light),
+                dark: Map.get(d.overrides.dark, name, d.dark)
               }
             end
 

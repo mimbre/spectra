@@ -176,10 +176,10 @@ defmodule Spectra.Generator.Checks do
   end
 
   defp kept(source, roles) do
-    for {role, _} <- source.light, role not in roles do
+    for mode <- [:light, :dark], {role, _} <- Map.fetch!(source, mode), role not in roles do
       error(
         :inputs,
-        "light: #{role} is kept, but the system has no #{role}; remove it",
+        "#{mode}: #{role} is kept, but the system has no #{role}; remove it",
         role: role
       )
     end
