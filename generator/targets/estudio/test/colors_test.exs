@@ -2,6 +2,7 @@ defmodule Spectra.Targets.Estudio.ColorsTest do
   use ExUnit.Case, async: true
 
   alias Spectra.Generator.Checks
+  alias Spectra.Generator.Contrast
   alias Spectra.Generator.System
 
   setup_all do
@@ -10,18 +11,18 @@ defmodule Spectra.Targets.Estudio.ColorsTest do
 
   # The Palette Estudio's colors build: 40 colors over 7 hues.
   @palette [
-    teal_25: "#00424C",
+    teal_25: "#333D40",
     teal_47: "#157A8A",
     teal_75: "#71C5D6",
-    teal_96: "#DAF8FF",
-    amber_25: "#543500",
-    amber_47: "#9A6400",
+    teal_96: "#EEF4F5",
+    amber_25: "#453A2B",
+    amber_45: "#936000",
     amber_75: "#EEAC4D",
-    amber_96: "#FFF4BD",
-    plum_25: "#631A6A",
+    amber_96: "#F9F3E2",
+    plum_25: "#493548",
     plum_39: "#8A3F8F",
     plum_75: "#F19AF2",
-    plum_96: "#FFEFFA",
+    plum_96: "#F9F1F4",
     green_30: "#005312",
     green_46: "#2E7D32",
     green_75: "#7ACB76",
@@ -43,7 +44,7 @@ defmodule Spectra.Targets.Estudio.ColorsTest do
     grey_44: "#686868",
     grey_48: "#727272",
     grey_59: "#8E8E8E",
-    grey_66: "#A0A0A0",
+    grey_70: "#ABABAB",
     grey_80: "#C6C6C6",
     grey_90: "#E2E2E2",
     grey_92: "#E8E8E8",
@@ -55,7 +56,7 @@ defmodule Spectra.Targets.Estudio.ColorsTest do
   # Estudio's Roles, light → dark.
   @roles [
     primary: {:teal_47, :teal_75},
-    secondary: {:amber_47, :amber_75},
+    secondary: {:amber_45, :amber_75},
     tertiary: {:plum_39, :plum_75},
     success: {:green_46, :green_75},
     warning: {:orange_40, :orange_70},
@@ -73,7 +74,7 @@ defmodule Spectra.Targets.Estudio.ColorsTest do
     surface_container_high: {:grey_92, :grey_23},
     surface_bright: {:grey_100, :grey_27},
     on_surface: {:grey_13, :grey_90},
-    on_surface_variant: {:grey_44, :grey_66},
+    on_surface_variant: {:grey_44, :grey_70},
     outline: {:grey_59, :grey_48},
     neutral: {:grey_40, :grey_80},
     shadow: {:grey_13, :grey_13}
@@ -102,5 +103,28 @@ defmodule Spectra.Targets.Estudio.ColorsTest do
   test "the checks pass with no misses, light or dark", %{system: s} do
     assert Checks.errors(s) == []
     assert s.findings == []
+  end
+
+  # Beyond the contract's levels: the amber label reads on its wash with a margin, and
+  # dark muted text reads as text on every dark surface and wash.
+  test "amber on its wash and dark muted text read with room", %{system: s} do
+    hex = Map.new(s.palette, &{&1.name, &1.hex})
+    value = fn role, mode -> hex[Enum.find(s.roles, &(&1.name == role)).values[mode]] end
+
+    assert Contrast.ratio(value.(:secondary, :light), value.(:secondary_container, :light)) >=
+             4.8
+
+    for on <- [
+          :surface,
+          :surface_container_low,
+          :surface_container,
+          :surface_container_high,
+          :surface_bright,
+          :primary_container,
+          :secondary_container,
+          :tertiary_container
+        ] do
+      assert Contrast.ratio(value.(:on_surface_variant, :dark), value.(on, :dark)) >= 4.5, "#{on}"
+    end
   end
 end

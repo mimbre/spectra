@@ -33,32 +33,39 @@ defmodule Spectra.Targets.Estudio.Colors do
 
   neutral grey(), as: :grey
 
-  # Light containers a little lighter than the contract's tone 90, just enough that each
-  # accent reads on its own container (4.5:1), and as saturated as that tone allows, so
-  # each reads as a tinted surface rather than a grey: teal at tone 96 with the
-  # primary's own hue at full chroma (13 → 18, 4.51), the selected word's yellow
-  # #FFF1A8 at 1 tone lighter (4.38 → 4.5), and tones of red's and green's own
-  # palettes (4.35 and 3.96 at tone 90). Tertiary at tone 96 too, level with teal and
-  # amber, so no container reads stronger than the others.
+  # Accent containers as washes: each accent's hue at tone 96 (light) and 25 (dark), at
+  # a third of the chroma they had (teal #DAF8FF, the selected word's yellow #FFF4BD,
+  # plum and the dark tone-25 containers). The user found the saturated containers
+  # loud and chose these greyed-out washes on 7 December 2026. Error and success
+  # containers are tones of red's and green's own palettes, lighter than tone 90 so
+  # each reads on its container (4.35 and 3.96 at tone 90).
+  #
+  # The light amber a little darker (tone 47 → 45, same hue), so it reads as a label
+  # on its wash with a margin (4.50 → 4.84:1); white on it reads better too (5.37:1).
   #
   # The highest surface container a step further down (tone 94 → 92), so a card nested
   # in a `surface_container` card shows. The lower steps stay at the contract's tones:
   # the primary still reads as text on `surface_container` only down to tone 96.
-  light primary_container: "#DAF8FF",
-        secondary_container: "#FFF4BD",
-        tertiary_container: tone(96),
+  light secondary: tone(45),
+        primary_container: "#EEF4F5",
+        secondary_container: "#F9F3E2",
+        tertiary_container: "#F9F1F4",
         error_container: tone(92),
         success_container: tone(95),
         surface_container_high: tone(92)
 
   # Dark surfaces a wider step apart than the contract's 2, 4, 7 and 11 tones above the
-  # page, so a card on the page and a card in a card both show. Dark containers a little
-  # darker than tone 30, so a tinted card reads as tinted, not as a block of color.
-  dark surface_container_low: tone(16),
-       surface_container: tone(19),
-       surface_container_high: tone(23),
-       surface_bright: tone(27),
-       primary_container: tone(25),
-       secondary_container: tone(25),
-       tertiary_container: tone(25)
+  # page, so a card on the page and a card in a card both show. Muted text a few tones
+  # lighter than the contract's 66 (on_surface stays at 90), so it reads at 4.5:1 on
+  # every dark surface up to `surface_bright` and on each wash (4.27 → 4.83 on teal).
+  dark(
+    surface_container_low: tone(16),
+    surface_container: tone(19),
+    surface_container_high: tone(23),
+    surface_bright: tone(27),
+    on_surface_variant: tone(70),
+    primary_container: "#333D40",
+    secondary_container: "#453A2B",
+    tertiary_container: "#493548"
+  )
 end
